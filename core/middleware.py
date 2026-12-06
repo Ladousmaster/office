@@ -1,6 +1,30 @@
+from allauth.mfa.models import Authenticator
+from django.shortcuts import redirect
+
 from .models import Firma
 
 SESSION_KEY = "aktivni_firma_id"
+
+# cesty dostupné i bez nastaveného 2FA (přihlášení, odhlášení, samotné nastavení 2FA)
+POVOLENO_BEZ_2FA = ("/accounts/", "/static/")
+
+
+class Vynutit2FAMiddleware:
+    """Přihlášený uživatel bez TOTP je přesměrován na jeho nastavení – nikam jinam se nedostane."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if (
+            user is not None
+            and user.is_authenticated
+            and not request.path.startswith(POVOLENO_BEZ_2FA)
+            and not Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP).exists()
+        ):
+            return redirect("mfa_activate_totp")
+        return self.get_response(request)
 
 
 class AktivniFirmaMiddleware:

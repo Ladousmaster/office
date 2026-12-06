@@ -28,8 +28,6 @@ SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ("localhost", "127.0.0.1")]
-# W005: ne všechny subdomény rudolf.cz jsou HTTPS; W021: preload pro interní app nechceme
-SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -38,6 +36,10 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # přihlášení + 2FA
+    "allauth",
+    "allauth.account",
+    "allauth.mfa",
     # moduly office
     "core",
     "flexi",
@@ -49,8 +51,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.Vynutit2FAMiddleware",
     "core.middleware.AktivniFirmaMiddleware",
 ]
 
@@ -92,6 +96,21 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+# --- allauth: přihlášení jménem, bez registrace, povinné TOTP ---------------
+LOGIN_URL = "account_login"
+LOGIN_REDIRECT_URL = "/"
+ACCOUNT_ADAPTER = "core.adapters.BezRegistraceAdapter"
+ACCOUNT_LOGIN_METHODS = {"username"}
+ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True
+MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
+MFA_TOTP_ISSUER = "Office rudolf.cz"
+
 # --- Lokalizace -------------------------------------------------------------
 LANGUAGE_CODE = "cs"
 TIME_ZONE = "Europe/Prague"
@@ -119,11 +138,15 @@ if not DEBUG:
     SECURE_REFERRER_POLICY = "same-origin"
     X_FRAME_OPTIONS = "DENY"
 
+# W005: ne všechny subdomény rudolf.cz jsou HTTPS; W021: preload pro interní app nechceme
+SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 60 * 60 * 10  # 10 h
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # --- ABRA Flexi -------------------------------------------------------------
+# Jeden server pro všechny firmy; firma = kód v URL (/c/<kod>/...).
 FLEXI_URL = env("FLEXI_URL", default="https://crm.rudolf-net.cz:5434")
 FLEXI_USER = env("FLEXI_USER", default="")
 FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
