@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     # moduly office
     "core",
     "flexi",
+    "ingest",
 ]
 
 MIDDLEWARE = [
@@ -153,6 +154,17 @@ FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
 _verify = env.str("FLEXI_VERIFY_SSL", default="True")
 FLEXI_VERIFY_SSL = {"true": True, "false": False}.get(_verify.lower(), _verify)  # True/False nebo cesta k PEM
 FLEXI_TIMEOUT = 30
+
+# --- Příjem faktur (IMAP) ---------------------------------------------------
+INGEST_IMAP_HOST = env("INGEST_IMAP_HOST", default="email.rudolf-net.cz")
+INGEST_IMAP_PORT = env.int("INGEST_IMAP_PORT", default=993)
+INGEST_IMAP_USER = env("INGEST_IMAP_USER", default="")
+INGEST_IMAP_PASSWORD = env("INGEST_IMAP_PASSWORD", default="")
+# vývoj na PC: False → zprávy zůstanou v INBOXu (nekrade je serveru)
+INGEST_PRESOUVAT = env.bool("INGEST_PRESOUVAT", default=True)
+INGEST_SLOZKA_OK = "Zpracovano"   # bez diakritiky – IMAP názvy složek
+INGEST_SLOZKA_CHYBA = "Chyba"
+INGEST_MAX_PRILOHA = 25 * 1024 * 1024
 
 # --- Logování ---------------------------------------------------------------
 LOGGING = {
