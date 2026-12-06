@@ -17,7 +17,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, False),
     ALLOWED_HOSTS=(list, []),
-    FLEXI_VERIFY_SSL=(bool, True),
 )
 
 ENV_FILE = os.environ.get("OFFICE_ENV_FILE", str(BASE_DIR / ".env"))
@@ -29,6 +28,8 @@ SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ("localhost", "127.0.0.1")]
+# W005: ne všechny subdomény rudolf.cz jsou HTTPS; W021: preload pro interní app nechceme
+SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -123,11 +124,11 @@ SESSION_COOKIE_AGE = 60 * 60 * 10  # 10 h
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # --- ABRA Flexi -------------------------------------------------------------
-# Jeden server pro všechny firmy; firma = kód v URL (/c/<kod>/...).
 FLEXI_URL = env("FLEXI_URL", default="https://crm.rudolf-net.cz:5434")
 FLEXI_USER = env("FLEXI_USER", default="")
 FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
-FLEXI_VERIFY_SSL = env("FLEXI_VERIFY_SSL")
+_verify = env.str("FLEXI_VERIFY_SSL", default="True")
+FLEXI_VERIFY_SSL = {"true": True, "false": False}.get(_verify.lower(), _verify)  # True/False nebo cesta k PEM
 FLEXI_TIMEOUT = 30
 
 # --- Logování ---------------------------------------------------------------
