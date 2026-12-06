@@ -1,0 +1,139 @@
+"""
+Nastavení office aplikace.
+
+Vše citlivé a vše, co se liší mezi vývojem (Dell) a produkcí (office.rudolf.cz),
+se čte z env souboru:
+  - produkce: /etc/office/env   (root:office, 640)
+  - vývoj:    ./.env             (není v gitu)
+Cestu lze přepsat proměnnou OFFICE_ENV_FILE.
+"""
+import os
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env(
+    DEBUG=(bool, False),
+    ALLOWED_HOSTS=(list, []),
+    FLEXI_VERIFY_SSL=(bool, True),
+)
+
+ENV_FILE = os.environ.get("OFFICE_ENV_FILE", str(BASE_DIR / ".env"))
+if Path(ENV_FILE).exists():
+    environ.Env.read_env(ENV_FILE)
+
+# --- Základ -----------------------------------------------------------------
+SECRET_KEY = env("SECRET_KEY")
+DEBUG = env("DEBUG")
+ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ("localhost", "127.0.0.1")]
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # moduly office
+    "core",
+    "flexi",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.AktivniFirmaMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# --- Databáze ---------------------------------------------------------------
+# Produkce: postgres:///office  -> unix socket, peer autentizace, bez hesla.
+DATABASES = {"default": env.db("DATABASE_URL", default="postgres:///office")}
+DATABASES["default"]["CONN_MAX_AGE"] = 60
+
+# --- Uživatelé a hesla ------------------------------------------------------
+AUTH_USER_MODEL = "core.User"
+
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# --- Lokalizace -------------------------------------------------------------
+LANGUAGE_CODE = "cs"
+TIME_ZONE = "Europe/Prague"
+USE_I18N = True
+USE_TZ = True
+
+# --- Statické soubory a uploady --------------------------------------------
+STATIC_URL = "static/"
+STATIC_ROOT = env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles"))
+MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))  # PDF faktur; nginx je NESERVÍRUJE přímo
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Bezpečnost (produkce) --------------------------------------------------
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False  # rudolf.cz má i jiné subdomény, nezamykat je
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 60 * 60 * 10  # 10 h
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# --- ABRA Flexi -------------------------------------------------------------
+# Jeden server pro všechny firmy; firma = kód v URL (/c/<kod>/...).
+FLEXI_URL = env("FLEXI_URL", default="https://crm.rudolf-net.cz:5434")
+FLEXI_USER = env("FLEXI_USER", default="")
+FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
+FLEXI_VERIFY_SSL = env("FLEXI_VERIFY_SSL")
+FLEXI_TIMEOUT = 30
+
+# --- Logování ---------------------------------------------------------------
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},  # -> journald přes systemd
+    "root": {"handlers": ["console"], "level": "INFO"},
+}
