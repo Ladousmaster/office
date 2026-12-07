@@ -1,7 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.decorators import login_required
 from django.urls import include, path
-from django.views.generic import RedirectView
 
 admin.site.site_header = "Office – správa"
 admin.site.site_title = "Office"
@@ -9,7 +8,8 @@ admin.site.site_title = "Office"
 admin.site.login = login_required(admin.site.login)
 
 urlpatterns = [
-    path("", RedirectView.as_view(url="/admin/", permanent=False)),  # dočasně, než bude vlastní úvodní stránka
+    path("", include("core.urls")),
+    path("faktury/", include("faktury.urls")),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Vydané faktury{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K2 · vydané faktury</div><h1>Faktury</h1></div>
+  <div class="akce">
+    <a class="tl" href="{% url 'faktury:odberatele' %}">Odběratelé</a>
+    {% if nav_zapis %}<a class="tl" href="{% url 'faktury:nastaveni' %}">Nastavení</a>
+    <a class="tl tl-hlavni" href="{% url 'faktury:nova' %}">+ Nová faktura</a>{% endif %}
+  </div>
+</div>
+
+{% if not udaje and nav_zapis %}
+<ul class="zpravy"><li class="info">Než vystavíte první fakturu, vyplňte <a href="{% url 'faktury:nastaveni' %}">fakturační údaje firmy</a> (adresa, účet, číselná řada).</li></ul>
+{% endif %}
+
+<div class="filtry">
+  <a href="?" class="{% if not stav %}vybrano{% endif %}">Vše</a>
+  <a href="?stav=neuhrazene" class="{% if stav == 'neuhrazene' %}vybrano{% endif %}">Neuhrazené</a>
+  <a href="?stav=po_splatnosti" class="{% if stav == 'po_splatnosti' %}vybrano{% endif %}">Po splatnosti</a>
+  {% for k, n in stavy %}<a href="?stav={{ k }}" class="{% if stav == k %}vybrano{% endif %}">{{ n }}</a>{% endfor %}
+  <form method="get">
+    {% if stav %}<input type="hidden" name="stav" value="{{ stav }}">{% endif %}
+    <select name="rok" onchange="this.form.submit()" style="width:auto">
+      <option value="">Všechny roky</option>
+      {% for r in roky %}<option value="{{ r }}" {% if rok == r|stringformat:"d" %}selected{% endif %}>{{ r }}</option>{% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ q }}" placeholder="Číslo, odběratel, zakázka…" style="width:220px">
+  </form>
+</div>
+
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Číslo</th><th>Odběratel</th><th>Zakázka</th><th>Vystaveno</th><th>Splatnost</th><th class="c">Bez DPH</th><th class="c">Celkem</th><th>Stav</th></tr></thead>
+    <tbody>
+    {% for f in faktury %}
+      <tr>
+        <td><a href="{% url 'faktury:detail' f.pk %}"><strong>{{ f.cislo|default:"koncept" }}</strong></a></td>
+        <td>{{ f.odberatel.nazev }}</td>
+        <td>{{ f.zakazka }}</td>
+        <td>{{ f.datum_vystaveni|date:"j. n. Y" }}</td>
+        <td {% if f.po_splatnosti %}class="cervene"{% endif %}>{{ f.datum_splatnosti|date:"j. n. Y" }}</td>
+        <td class="c">{{ f.celkem_bez_dph|kc }}</td>
+        <td class="c"><strong>{{ f.celkem|kc }}</strong></td>
+        <td>{% include "faktury/_stav.html" %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="prazdne">Žádné faktury.{% if nav_zapis %} <a href="{% url 'faktury:nova' %}">Vystavit první</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if faktury %}<tfoot><tr><td colspan="5">Součet (bez konceptů a storen)</td><td class="c">{{ soucet.bez|kc }}</td><td class="c">{{ soucet.s|kc }}</td><td></td></tr></tfoot>{% endif %}
+  </table>
+</div>
+{% endblock %}

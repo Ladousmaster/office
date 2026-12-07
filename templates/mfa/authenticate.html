@@ -1,0 +1,21 @@
+{% extends "vstup.html" %}
+{% block head_title %}Ověřovací kód{% endblock %}
+{% block content %}
+<span class="tag">OVĚŘENÍ · 2/2</span>
+<h2>Ověřovací kód</h2>
+<p class="lead">Zadejte 6místný kód z aplikace v telefonu (záznam <strong>Office rudolf.cz</strong>). Pokud nemáte telefon po ruce, zadejte jeden ze záchranných kódů.</p>
+
+{% if form.non_field_errors or form.code.errors %}<div class="error">{% for e in form.non_field_errors %}{{ e }} {% endfor %}{% for e in form.code.errors %}{{ e }} {% endfor %}</div>{% endif %}
+
+<form method="post" action="">
+  {% csrf_token %}
+  <div class="field">
+    <label for="id_code">Kód</label>
+    <input id="id_code" name="code" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="••••••" autofocus required>
+  </div>
+  <button class="btn" type="submit">Ověřit</button>
+</form>
+<div class="row" style="margin-top:20px">
+  <a href="{% url 'account_login' %}">← Zpět na přihlášení</a>
+</div>
+{% endblock %}

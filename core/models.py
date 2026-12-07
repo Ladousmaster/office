@@ -1,6 +1,10 @@
+from functools import cached_property
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+
+from .moduly import VOLBY
 
 
 class User(AbstractUser):
@@ -11,7 +15,15 @@ class User(AbstractUser):
         verbose_name_plural = "uživatelé"
 
     def firmy(self):
+        if self.is_superuser:
+            return Firma.objects.filter(aktivni=True)
         return Firma.objects.filter(clenstvi__uzivatel=self, aktivni=True).distinct()
+
+    def role_ve_firme(self, firma):
+        if self.is_superuser:
+            return Clenstvi.Role.ADMIN
+        c = self.clenstvi.filter(firma=firma).first()
+        return c.role if c else None
 
 
 class Firma(models.Model):
@@ -36,6 +48,30 @@ class Firma(models.Model):
 
     def __str__(self):
         return self.nazev
+
+    @cached_property
+    def aktivni_moduly(self) -> set[str]:
+        return set(self.moduly.filter(aktivni=True).values_list("kod", flat=True))
+
+    def ma_modul(self, kod: str) -> bool:
+        return kod in self.aktivni_moduly
+
+
+class FirmaModul(models.Model):
+    """Které moduly má firma zapnuté – přiděluje superuser."""
+
+    firma = models.ForeignKey(Firma, on_delete=models.CASCADE, related_name="moduly")
+    kod = models.CharField("modul", max_length=30, choices=VOLBY)
+    aktivni = models.BooleanField("aktivní", default=True)
+    od = models.DateField("aktivní od", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "modul firmy"
+        verbose_name_plural = "moduly firmy"
+        constraints = [models.UniqueConstraint(fields=["firma", "kod"], name="uniq_firma_modul")]
+
+    def __str__(self):
+        return f"{self.firma} – {self.get_kod_display()}"
 
 
 class Clenstvi(models.Model):

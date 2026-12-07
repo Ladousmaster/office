@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Přehled{% endblock %}
+{% block content %}
+<section class="uvod">
+  <div class="nad">=A1 · {{ dnes|date:"l j. F Y" }}</div>
+  <h1>Dobrý den, {{ user.first_name|default:user.username }}</h1>
+  <p>{% if nav_firma %}Pracujete ve firmě <strong>{{ nav_firma.nazev }}</strong>{% else %}Nemáte přiřazenou žádnou firmu – požádejte správce o přístup.{% endif %}</p>
+</section>
+
+{% if faktury %}
+<div class="zahlavi"><div><div class="nad">-K2</div><h2 style="margin:4px 0 0">Vydané faktury</h2></div>
+  <div class="akce">
+    {% if nav_zapis %}<a class="tl tl-hlavni" href="{% url 'faktury:nova' %}">+ Nová faktura</a>{% endif %}
+    <a class="tl" href="{% url 'faktury:seznam' %}">Všechny faktury</a>
+  </div>
+</div>
+<div class="mrizka mrizka-4">
+  <a class="ukazatel" href="{% url 'faktury:seznam' %}?stav=neuhrazene">
+    <div class="popis">Neuhrazeno</div>
+    <div class="hodnota">{{ faktury.neuhrazeno.s|kc:"Kč" }}</div>
+    <div class="pod">{{ faktury.neuhrazeno.n }} faktur</div>
+  </a>
+  <a class="ukazatel {% if faktury.po_splatnosti.n %}varovani{% endif %}" href="{% url 'faktury:seznam' %}?stav=po_splatnosti">
+    <div class="popis">Po splatnosti</div>
+    <div class="hodnota">{{ faktury.po_splatnosti.s|kc:"Kč" }}</div>
+    <div class="pod">{{ faktury.po_splatnosti.n }} faktur</div>
+  </a>
+  <a class="ukazatel" href="{% url 'faktury:seznam' %}?rok={{ dnes.year }}">
+    <div class="popis">Vyfakturováno {{ dnes.year }} (bez DPH)</div>
+    <div class="hodnota">{{ faktury.letos.s|kc:"Kč" }}</div>
+    <div class="pod">{{ faktury.letos.n }} faktur</div>
+  </a>
+  <a class="ukazatel" href="{% url 'faktury:seznam' %}?stav=koncept">
+    <div class="popis">Rozpracované koncepty</div>
+    <div class="hodnota">{{ faktury.koncepty }}</div>
+    <div class="pod">čekají na vystavení</div>
+  </a>
+</div>
+
+{% if faktury.posledni %}
+<div class="tabulka-obal" style="margin-top:16px">
+  <table class="tabulka">
+    <thead><tr><th>Číslo</th><th>Odběratel</th><th>Vystaveno</th><th>Splatnost</th><th class="c">Celkem</th><th>Stav</th></tr></thead>
+    <tbody>
+    {% for f in faktury.posledni %}
+      <tr>
+        <td><a href="{% url 'faktury:detail' f.pk %}">{{ f.cislo|default:"koncept" }}</a></td>
+        <td>{{ f.odberatel.nazev }}</td>
+        <td>{{ f.datum_vystaveni|date:"j. n. Y" }}</td>
+        <td {% if f.po_splatnosti %}class="cervene"{% endif %}>{{ f.datum_splatnosti|date:"j. n. Y" }}</td>
+        <td class="c">{{ f.celkem|kc }}</td>
+        <td>{% include "faktury/_stav.html" %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endif %}
+
+{% if prijate %}
+<div class="zahlavi" style="margin-top:32px"><div><div class="nad">-K1</div><h2 style="margin:4px 0 0">Přijaté faktury</h2></div>
+  <div class="akce"><a class="tl" href="{% url 'admin:ingest_prijatazprava_changelist' %}">Přijaté zprávy</a></div>
+</div>
+<div class="mrizka mrizka-4">
+  <div class="ukazatel"><div class="popis">Čeká na vytěžení</div><div class="hodnota">{{ prijate.ceka }}</div><div class="pod">přijatých dokladů</div></div>
+  <div class="ukazatel"><div class="popis">Přijato tento měsíc</div><div class="hodnota">{{ prijate.tento_mesic }}</div><div class="pod">e-mailů s fakturou</div></div>
+  {% if prijate.nezarazeno %}<div class="ukazatel varovani"><div class="popis">Nezařazené (všechny firmy)</div><div class="hodnota">{{ prijate.nezarazeno }}</div><div class="pod">neznámý příjemce</div></div>{% endif %}
+</div>
+{% endif %}
+
+{% if moduly %}
+<div class="zahlavi" style="margin-top:32px"><div><div class="nad">=A1</div><h2 style="margin:4px 0 0">Moduly</h2></div></div>
+<div class="moduly">
+  {% for m in moduly %}
+    {% if m.dostupny and m.url %}
+      <a class="modul" href="{% url m.url %}"><code>{{ m.znacka }}</code><div><strong>{{ m.nazev }}</strong><span>{{ m.popis }}</span></div></a>
+    {% else %}
+      <div class="modul vypnuty"><code>{{ m.znacka }}</code><div><strong>{{ m.nazev }}</strong><span>Připravujeme. {{ m.popis }}</span></div></div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

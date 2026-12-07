@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Odběratelé{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a></div><h1>Odběratelé</h1></div>
+  <div class="akce">
+    <form method="get"><input type="search" name="q" value="{{ q }}" placeholder="Název, IČO, obec…" style="width:240px"></form>
+    {% if nav_zapis %}<a class="tl tl-hlavni" href="{% url 'faktury:odberatel_novy' %}">+ Nový odběratel</a>{% endif %}
+  </div>
+</div>
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Název</th><th>IČO</th><th>DIČ</th><th>Obec</th><th>E-mail</th><th class="c">Fakturováno bez DPH</th><th></th></tr></thead>
+    <tbody>
+    {% for o in odberatele %}
+      <tr {% if not o.aktivni %}style="opacity:.55"{% endif %}>
+        <td>{% if nav_zapis %}<a href="{% url 'faktury:odberatel' o.pk %}"><strong>{{ o.nazev }}</strong></a>{% else %}<strong>{{ o.nazev }}</strong>{% endif %}</td>
+        <td>{{ o.ico }}</td><td>{{ o.dic }}</td><td>{{ o.mesto }}</td><td>{{ o.email }}</td>
+        <td class="c">{{ o.obrat|kc }}</td>
+        <td>{% if nav_zapis and o.aktivni %}<a class="tl tl-male" href="{% url 'faktury:nova' %}?odberatel={{ o.pk }}">Fakturovat</a>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="prazdne">Zatím žádní odběratelé.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

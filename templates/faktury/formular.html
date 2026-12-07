@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static office %}
+{% block head_title %}{% if nova %}Nová faktura{% else %}Úprava konceptu{% endif %}{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a></div>
+    <h1>{% if nova %}Nová faktura{% else %}Úprava konceptu{% endif %}</h1></div>
+</div>
+
+<form method="post" id="faktura" data-platce="{{ platce|yesno:'1,0' }}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="zpravy">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <div class="karta">
+    <div class="formular">
+      {% include "_pole.html" with f=form.odberatel tr="s6" %}
+      <div class="pole s6" style="align-self:end"><a class="tl" href="{% url 'faktury:odberatel_novy' %}?pak=faktura">+ Nový odběratel</a></div>
+      {% include "_pole.html" with f=form.datum_vystaveni tr="s3" %}
+      {% if form.duzp %}{% include "_pole.html" with f=form.duzp tr="s3" %}{% endif %}
+      {% include "_pole.html" with f=form.datum_splatnosti tr="s3" %}
+      {% include "_pole.html" with f=form.forma_uhrady tr="s3" %}
+      {% include "_pole.html" with f=form.rada tr="s3" %}
+      {% include "_pole.html" with f=form.variabilni_symbol tr="s3" %}
+      {% include "_pole.html" with f=form.konstantni_symbol tr="s3" %}
+      {% include "_pole.html" with f=form.zakazka tr="s3" %}
+      {% include "_pole.html" with f=form.uvodni_text tr="s12" %}
+    </div>
+  </div>
+
+  <div class="karta">
+    <h2>Položky</h2>
+    {{ formset.management_form }}
+    {% for e in formset.non_form_errors %}<div class="chyba">{{ e }}</div>{% endfor %}
+    <table class="tabulka polozky">
+      <thead><tr><th style="width:44%">Popis</th><th class="c">Množství</th><th>MJ</th><th class="c">Cena za MJ</th>{% if platce %}<th>DPH</th>{% endif %}<th class="c">Celkem</th><th></th></tr></thead>
+      <tbody id="polozky">
+      {% for p in formset %}
+        <tr class="polozka">
+          <td>{{ p.id }}{{ p.popis }}{% for e in p.popis.errors %}<div class="chyba">{{ e }}</div>{% endfor %}</td>
+          <td>{{ p.mnozstvi }}</td>
+          <td>{{ p.mj }}</td>
+          <td>{{ p.cena_mj }}{% for e in p.cena_mj.errors %}<div class="chyba">{{ e }}</div>{% endfor %}</td>
+          {% if platce %}<td>{{ p.sazba_dph }}</td>{% else %}<td hidden>{{ p.sazba_dph }}</td>{% endif %}
+          <td class="c zaklad">0,00</td>
+          <td class="smazat">{% if p.instance.pk %}<label title="Smazat">{{ p.DELETE }}✕</label>{% else %}<button type="button" class="tl tl-male odebrat" title="Odebrat">✕</button>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <template id="prazdna">
+      <tr class="polozka">
+        <td>{{ formset.empty_form.id }}{{ formset.empty_form.popis }}</td>
+        <td>{{ formset.empty_form.mnozstvi }}</td>
+        <td>{{ formset.empty_form.mj }}</td>
+        <td>{{ formset.empty_form.cena_mj }}</td>
+        {% if platce %}<td>{{ formset.empty_form.sazba_dph }}</td>{% else %}<td hidden>{{ formset.empty_form.sazba_dph }}</td>{% endif %}
+        <td class="c zaklad">0,00</td>
+        <td class="smazat"><button type="button" class="tl tl-male odebrat" title="Odebrat">✕</button></td>
+      </tr>
+    </template>
+    <div style="display:flex;gap:16px;align-items:flex-start;margin-top:14px;flex-wrap:wrap">
+      <button type="button" class="tl" id="pridat">+ Přidat položku</button>
+      <div class="souhrn" id="souhrn"></div>
+    </div>
+  </div>
+
+  <div class="karta">
+    <div class="formular">
+      {% if form.prenesena_dph %}{% include "_pole.html" with f=form.prenesena_dph tr="s12" %}{% endif %}
+      {% include "_pole.html" with f=form.poznamka tr="s12" %}
+    </div>
+  </div>
+
+  <div class="akce" style="margin-top:16px">
+    <button class="tl tl-hlavni" type="submit">Uložit koncept</button>
+    <a class="tl" href="{% if f %}{% url 'faktury:detail' f.pk %}{% else %}{% url 'faktury:seznam' %}{% endif %}">Zrušit</a>
+    <span class="napoveda" style="color:var(--muted-2);font-size:13px">Číslo se přidělí až při vystavení.</span>
+  </div>
+</form>
+{% endblock %}
+{% block extra_body %}<script src="{% static 'js/faktura.js' %}"></script>{% endblock %}

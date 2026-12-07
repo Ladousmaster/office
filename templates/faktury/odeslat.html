@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Odeslat fakturu {{ f.cislo }}{% endblock %}
+{% block obsah_trida %}obsah-uzky{% endblock %}
+{% block content %}
+<div class="zahlavi"><div><div class="nad">-K2 · <a href="{% url 'faktury:detail' f.pk %}">faktura {{ f.cislo }}</a></div><h1>Odeslat e-mailem</h1></div></div>
+<form method="post" class="karta">
+  {% csrf_token %}
+  {% include "_pole.html" with f=form.komu %}
+  {% include "_pole.html" with f=form.predmet %}
+  {% include "_pole.html" with f=form.text %}
+  {% include "_pole.html" with f=form.kopie_sobe %}
+  <p class="napoveda" style="font-size:13px;color:var(--muted-2)">Příloha: Faktura_{{ f.cislo }}.pdf ({{ f.celkem|kc:"Kč" }})</p>
+  <div class="akce"><button class="tl tl-hlavni" type="submit">Odeslat</button><a class="tl" href="{% url 'faktury:detail' f.pk %}">Zpět</a></div>
+</form>
+{% endblock %}

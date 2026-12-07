@@ -1,0 +1,64 @@
+{% load static %}<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17143E">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block head_title %}Office{% endblock head_title %} – office.rudolf.cz</title>
+<link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+{% block extra_head %}{% endblock extra_head %}
+</head>
+<body>
+<div class="app">
+  <aside class="panel" id="panel">
+    <a class="panel-logo" href="{% url 'prehled' %}"><img src="{% static 'brand/rudolf-software-neg.svg' %}" alt="rudolf software"></a>
+
+    {% if nav_firmy %}
+    <form class="firma" method="post" action="{% url 'prepni_firmu' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <label for="firma-volba">=A1 Firma</label>
+      {% if nav_firmy|length > 1 %}
+        <select id="firma-volba" name="firma" onchange="this.form.submit()">
+          {% if not nav_firma %}<option value="">— vyberte —</option>{% endif %}
+          {% for f in nav_firmy %}<option value="{{ f.pk }}" {% if f == nav_firma %}selected{% endif %}>{{ f.nazev }}</option>{% endfor %}
+        </select>
+      {% else %}
+        <div class="firma-jedna">{{ nav_firma.nazev|default:nav_firmy.0.nazev }}</div>
+      {% endif %}
+    </form>
+    {% endif %}
+
+    <nav class="menu">
+      <a href="{% url 'prehled' %}" class="{% if request.path == '/' %}aktivni{% endif %}"><code>=A1</code>Přehled</a>
+      {% for p in nav_moduly %}
+        {% if p.url %}
+          <a href="{{ p.url }}" class="{% if p.aktivni %}aktivni{% endif %}"><code>{{ p.modul.znacka }}</code>{{ p.modul.nazev }}</a>
+        {% else %}
+          <span class="pripravujeme" title="{{ p.modul.popis }}"><code>{{ p.modul.znacka }}</code>{{ p.modul.nazev }}<small>brzy</small></span>
+        {% endif %}
+      {% endfor %}
+    </nav>
+
+    <div class="uzivatel">
+      <div class="kdo">{{ user.get_full_name|default:user.username }}</div>
+      <a href="{% url 'mfa_index' %}">Dvoufázové ověření</a>
+      <a href="{% url 'account_change_password' %}">Změna hesla</a>
+      {% if user.is_staff %}<a href="{% url 'admin:index' %}">Správa systému</a>{% endif %}
+      <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Odhlásit se</button></form>
+    </div>
+  </aside>
+
+  <main class="hlavni">
+    <button class="menu-prepinac" type="button" onclick="document.getElementById('panel').classList.toggle('otevreny')" aria-label="Menu">☰</button>
+    <div class="obsah {% block obsah_trida %}{% endblock %}">
+      {% if messages %}<ul class="zpravy">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+      {% block body %}{% block content %}{% endblock content %}{% endblock body %}
+    </div>
+  </main>
+</div>
+{% block extra_body %}{% endblock extra_body %}
+</body>
+</html>

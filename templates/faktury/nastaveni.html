@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head_title %}Nastavení fakturace{% endblock %}
+{% block obsah_trida %}obsah-uzky{% endblock %}
+{% block content %}
+<div class="zahlavi"><div><div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a></div><h1>Nastavení fakturace</h1></div></div>
+<form method="post" enctype="multipart/form-data" data-ares="{% url 'faktury:ares' %}" data-prefix="u-">
+  {% csrf_token %}
+  <div class="karta">
+    <h2>Dodavatel na fakturách</h2>
+    <div class="formular">
+      {% include "_pole.html" with f=form.ico tr="s6" %}
+      <div class="pole s6" style="align-self:end"><button type="button" class="tl" data-ares-tlacitko>Načíst z ARES</button> <span data-ares-zprava class="napoveda"></span></div>
+      {% include "_pole.html" with f=form.nazev tr="s12" %}
+      {% include "_pole.html" with f=form.dic tr="s6" %}
+      {% include "_pole.html" with f=form.platce_dph tr="s6" %}
+      {% include "_pole.html" with f=form.ulice tr="s12" %}
+      {% include "_pole.html" with f=form.psc tr="s4" %}
+      {% include "_pole.html" with f=form.mesto tr="s8" %}
+      {% include "_pole.html" with f=form.zapis tr="s12" %}
+    </div>
+  </div>
+  <div class="karta">
+    <h2>Platba</h2>
+    <div class="formular">
+      {% include "_pole.html" with f=form.cislo_uctu tr="s6" %}
+      {% include "_pole.html" with f=form.swift tr="s6" %}
+      {% include "_pole.html" with f=form.iban tr="s12" %}
+      {% include "_pole.html" with f=form.splatnost_dni tr="s6" %}
+    </div>
+  </div>
+  <div class="karta">
+    <h2>Kontakt a vzhled</h2>
+    <div class="formular">
+      {% include "_pole.html" with f=form.email tr="s6" %}
+      {% include "_pole.html" with f=form.telefon tr="s6" %}
+      {% include "_pole.html" with f=form.web tr="s6" %}
+      {% include "_pole.html" with f=form.vystavil tr="s6" %}
+      {% include "_pole.html" with f=form.logo tr="s12" %}
+      {% include "_pole.html" with f=form.text_emailu tr="s12" %}
+    </div>
+  </div>
+  <div class="karta">
+    <h2>Číselná řada</h2>
+    <div class="formular">
+      {% include "_pole.html" with f=rform.nazev tr="s6" %}
+      {% include "_pole.html" with f=rform.maska tr="s6" %}
+    </div>
+    {% if ukazka %}<p class="napoveda" style="font-size:13px;color:var(--muted-2)">Příští faktura dostane číslo <strong>{{ ukazka }}</strong>.</p>{% endif %}
+    <input type="hidden" name="r-vychozi" value="on">
+  </div>
+  <div class="akce" style="margin-top:16px"><button class="tl tl-hlavni" type="submit">Uložit nastavení</button></div>
+</form>
+{% endblock %}
+{% block extra_body %}<script src="{% static 'js/ares.js' %}"></script>{% endblock %}

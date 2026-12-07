@@ -1,0 +1,29 @@
+"""
+Registr modulů. Superuser přiděluje moduly firmám (core.FirmaModul); menu a přístup se řídí tímto seznamem.
+Nový modul = nová Django app + záznam sem.
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Modul:
+    kod: str
+    nazev: str
+    znacka: str            # elektrotechnické značení v UI (-K1, -K2…)
+    url: str | None        # název URL úvodní stránky modulu
+    popis: str
+    dostupny: bool = True  # False = připravujeme (v menu šedě)
+
+
+MODULY: dict[str, Modul] = {m.kod: m for m in [
+    Modul("ingest", "Přijaté faktury", "-K1", "admin:ingest_prijatazprava_changelist",
+          "Příjem faktur e-mailem, vytěžení ISDOC/PDF, schvalování."),
+    Modul("faktury", "Vydané faktury", "-K2", "faktury:seznam",
+          "Vystavení faktur, PDF s QR Platbou, odeslání e-mailem, periodické faktury."),
+    Modul("flexi", "ABRA Flexi", "-K3", None,
+          "Napojení na ABRA Flexi – číslování, adresář, zápis dokladů.", dostupny=False),
+    Modul("zakazky", "Zakázky", "-K4", None,
+          "Náklady a doklady podle zakázek.", dostupny=False),
+]}
+
+VOLBY = [(m.kod, f"{m.znacka} {m.nazev}") for m in MODULY.values()]

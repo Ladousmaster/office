@@ -1,0 +1,35 @@
+{% extends "vstup.html" %}
+{% block head_title %}Přihlášení{% endblock %}
+{% block content %}
+<span class="tag">PŘIHLÁŠENÍ</span>
+<h2>Vítejte zpět</h2>
+<p class="lead">Přihlaste se ke svému účtu.</p>
+
+{% if form.non_field_errors %}<div class="error">{% for e in form.non_field_errors %}{{ e }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+
+<form method="post" action="{% url 'account_login' %}">
+  {% csrf_token %}
+  {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
+  <div class="field">
+    <label for="id_login">Uživatelské jméno</label>
+    <input id="id_login" name="login" type="text" autocomplete="username" autofocus required value="{{ form.login.value|default_if_none:'' }}">
+  </div>
+  <div class="field">
+    <label for="id_password">Heslo</label>
+    <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="row">
+    <label class="check"><input type="checkbox" name="remember"> Pamatovat si mě</label>
+    <a href="{% url 'account_reset_password' %}">Zapomenuté heslo?</a>
+  </div>
+  <button class="btn" type="submit">
+    Přihlásit se
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+</form>
+
+<div class="secure">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+  <span>Přístup je chráněn dvoufázovým ověřením. Po zadání hesla budete požádáni o kód z ověřovací aplikace.</span>
+</div>
+{% endblock %}

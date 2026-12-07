@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head_title %}{% if o.pk %}{{ o.nazev }}{% else %}Nový odběratel{% endif %}{% endblock %}
+{% block obsah_trida %}obsah-uzky{% endblock %}
+{% block content %}
+<div class="zahlavi"><div><div class="nad">-K2 · <a href="{% url 'faktury:odberatele' %}">odběratelé</a></div><h1>{% if o.pk %}{{ o.nazev }}{% else %}Nový odběratel{% endif %}</h1></div></div>
+<form method="post" class="karta" data-ares="{% url 'faktury:ares' %}" data-prefix="">
+  {% csrf_token %}
+  <div class="formular">
+    {% include "_pole.html" with f=form.ico tr="s6" %}
+    <div class="pole s6" style="align-self:end"><button type="button" class="tl" data-ares-tlacitko>Načíst z ARES</button> <span data-ares-zprava class="napoveda"></span></div>
+    {% include "_pole.html" with f=form.nazev tr="s12" %}
+    {% include "_pole.html" with f=form.dic tr="s6" %}
+    {% include "_pole.html" with f=form.email tr="s6" %}
+    {% include "_pole.html" with f=form.ulice tr="s12" %}
+    {% include "_pole.html" with f=form.psc tr="s4" %}
+    {% include "_pole.html" with f=form.mesto tr="s8" %}
+    {% include "_pole.html" with f=form.zeme tr="s6" %}
+    {% include "_pole.html" with f=form.splatnost_dni tr="s6" %}
+    {% include "_pole.html" with f=form.poznamka tr="s12" %}
+    {% include "_pole.html" with f=form.aktivni tr="s12" %}
+  </div>
+  <div class="akce"><button class="tl tl-hlavni" type="submit">Uložit</button><a class="tl" href="{% url 'faktury:odberatele' %}">Zpět</a></div>
+</form>
+{% endblock %}
+{% block extra_body %}<script src="{% static 'js/ares.js' %}"></script>{% endblock %}

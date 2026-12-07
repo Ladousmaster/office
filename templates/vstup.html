@@ -1,0 +1,42 @@
+{% load static %}<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17143E">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block head_title %}Přihlášení{% endblock head_title %} – office.rudolf.cz</title>
+<link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'css/vstup.css' %}">
+{% block extra_head %}{% endblock extra_head %}
+</head>
+<body>
+<div class="layout">
+  <aside class="brand">
+    <div class="logo"><img class="logo-svg" src="{% static 'brand/rudolf-software-neg.svg' %}" alt="rudolf software"></div>
+    <div class="claim">
+      <div class="eyebrow">=A1 · office.rudolf.cz</div>
+      <h1>far beyond<br><em>CRM</em> application</h1>
+      <p>Přijaté i vydané faktury, napojení na ABRA Flexi nebo samostatný provoz. Od přijatého e-mailu až po zaúčtovaný doklad.</p>
+      <div class="modules" aria-label="Moduly">
+        <div class="mod"><code>-K1</code>Přijaté faktury</div>
+        <div class="mod"><code>-K2</code>Vydané faktury</div>
+        <div class="mod"><code>-K3</code>ABRA Flexi</div>
+        <div class="mod off"><code>-K4</code>Zakázky</div>
+      </div>
+    </div>
+    <div class="brand-foot">
+      <span>rudolf services · divize software</span>
+      <span>od schématu po spuštění</span>
+    </div>
+  </aside>
+  <main class="auth">
+    <div class="card">
+      {% if messages %}<ul class="zpravy">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+      {% block body %}{% block content %}{% endblock content %}{% endblock body %}
+    </div>
+  </main>
+</div>
+{% block extra_body %}{% endblock extra_body %}
+</body>
+</html>

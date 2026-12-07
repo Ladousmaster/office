@@ -1,0 +1,19 @@
+from django import template
+
+from faktury.cesko import kc as _kc
+from faktury.cesko import mnozstvi as _mn
+
+register = template.Library()
+
+
+@register.filter
+def kc(castka, mena=""):
+    """{{ castka|kc }} → 12 345,60   {{ castka|kc:"Kč" }} → 12 345,60 Kč"""
+    if castka is None or castka == "":
+        return "—"
+    return _kc(castka, mena or None)
+
+
+@register.filter
+def mnozstvi(m):
+    return _mn(m) if m not in (None, "") else ""

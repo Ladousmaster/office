@@ -53,6 +53,10 @@ class AktivniFirmaMiddleware:
 
 def nastav_aktivni_firmu(request, firma_id):
     """Volá se z přepínače firem. Vrací True, pokud uživatel do firmy smí."""
+    try:
+        firma_id = int(firma_id)
+    except (TypeError, ValueError):
+        return False
     firma = request.user.firmy().filter(pk=firma_id).first()
     if firma is None:
         return False

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Faktura {{ f.cislo|default:"koncept" }}{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div>
+    <div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a></div>
+    <h1>{% if f.cislo %}Faktura {{ f.cislo }}{% else %}Koncept faktury{% endif %} {% include "faktury/_stav.html" %}</h1>
+  </div>
+  <div class="akce">
+    <a class="tl" href="{% url 'faktury:pdf' f.pk %}?stahnout=1">Stáhnout PDF</a>
+    {% if nav_zapis %}
+      {% if f.upravitelna %}
+        <a class="tl" href="{% url 'faktury:upravit' f.pk %}">Upravit</a>
+        <form method="post" action="{% url 'faktury:vystavit' f.pk %}" onsubmit="return confirm('Vystavit fakturu? Přidělí se jí číslo a už nepůjde měnit.')">{% csrf_token %}<button class="tl tl-hlavni">Vystavit</button></form>
+      {% else %}
+        {% if f.stav != 'storno' %}<a class="tl tl-hlavni" href="{% url 'faktury:odeslat' f.pk %}">Odeslat e-mailem</a>{% endif %}
+      {% endif %}
+      <form method="post" action="{% url 'faktury:kopie' f.pk %}">{% csrf_token %}<button class="tl">Kopírovat</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-hlava">
+  <div class="karta">
+    <div class="udaj">Odběratel<b>{{ f.odberatel_udaje.nazev|default:f.odberatel.nazev }}</b></div>
+    <div class="udaj" style="margin-top:6px">{% if f.odberatel.ico %}IČO {{ f.odberatel.ico }}{% endif %}{% if f.odberatel.dic %} · DIČ {{ f.odberatel.dic }}{% endif %}</div>
+    {% if f.zakazka %}<div class="udaj" style="margin-top:10px">Zakázka<b>{{ f.zakazka }}</b></div>{% endif %}
+  </div>
+  <div class="karta">
+    <dl class="dl">
+      <dt>Vystaveno</dt><dd>{{ f.datum_vystaveni|date:"j. n. Y" }}</dd>
+      {% if platce %}<dt>DUZP</dt><dd>{{ f.duzp|date:"j. n. Y" }}</dd>{% endif %}
+      <dt>Splatnost</dt><dd {% if f.po_splatnosti %}class="cervene"{% endif %}>{{ f.datum_splatnosti|date:"j. n. Y" }}</dd>
+      <dt>VS</dt><dd>{{ f.variabilni_symbol|default:"(přidělí se při vystavení)" }}</dd>
+      <dt>Úhrada</dt><dd>{{ f.get_forma_uhrady_display }}</dd>
+    </dl>
+  </div>
+  <div class="karta">
+    <div class="udaj">Celkem k úhradě<b style="font-size:26px;font-family:var(--head);color:var(--brand)">{{ f.celkem|kc:"Kč" }}</b></div>
+    {% if platce %}<div class="udaj" style="margin-top:6px">z toho DPH {{ f.celkem_dph|kc:"Kč" }}{% if f.prenesena_dph %} · přenesená daňová povinnost{% endif %}</div>{% endif %}
+    {% if f.odeslano %}<div class="udaj" style="margin-top:10px">Odesláno {{ f.odeslano|date:"j. n. Y H:i" }} → {{ f.odeslano_komu }}</div>{% endif %}
+    {% if f.uhrazeno %}<div class="udaj" style="margin-top:6px">Uhrazeno {{ f.uhrazeno|date:"j. n. Y" }}</div>{% endif %}
+  </div>
+</div>
+
+{% if nav_zapis and f.stav in 'vystavena odeslana uhrazena' %}
+<div class="karta" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+  {% if f.stav == 'uhrazena' %}
+    <form method="post" action="{% url 'faktury:uhrazeno' f.pk %}">{% csrf_token %}<input type="hidden" name="zrusit" value="1"><button class="tl tl-male">Zrušit úhradu</button></form>
+  {% else %}
+    <form method="post" action="{% url 'faktury:uhrazeno' f.pk %}" style="display:flex;gap:8px;align-items:flex-end">
+      {% csrf_token %}
+      <div>{{ uhrazeno_form.uhrazeno.label_tag }}{{ uhrazeno_form.uhrazeno }}</div>
+      <button class="tl tl-modre">Označit jako uhrazenou</button>
+    </form>
+    <form method="post" action="{% url 'faktury:storno' f.pk %}" style="margin-left:auto" onsubmit="return confirm('Stornovat fakturu {{ f.cislo }}? U daňového dokladu může být potřeba vystavit opravný doklad – poraďte se s účetní.')">{% csrf_token %}<button class="tl tl-male tl-nebezpecne">Stornovat</button></form>
+  {% endif %}
+</div>
+{% endif %}
+
+<iframe class="nahled-pdf" src="{% url 'faktury:pdf' f.pk %}" title="Náhled faktury" style="margin-top:16px"></iframe>
+
+{% if nav_zapis and f.upravitelna %}
+<form method="post" action="{% url 'faktury:smazat' f.pk %}" style="margin-top:12px" onsubmit="return confirm('Smazat koncept?')">{% csrf_token %}<button class="tl tl-male tl-nebezpecne">Smazat koncept</button></form>
+{% endif %}
+{% endblock %}

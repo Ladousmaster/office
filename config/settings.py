@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "core",
     "flexi",
     "ingest",
+    "faktury",
 ]
 
 MIDDLEWARE = [
@@ -72,6 +73,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.navigace",
             ],
         },
     },
@@ -120,6 +122,7 @@ USE_TZ = True
 
 # --- Statické soubory a uploady --------------------------------------------
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles"))
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))  # PDF faktur; nginx je NESERVÍRUJE přímo
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
@@ -154,6 +157,18 @@ FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
 _verify = env.str("FLEXI_VERIFY_SSL", default="True")
 FLEXI_VERIFY_SSL = {"true": True, "false": False}.get(_verify.lower(), _verify)  # True/False nebo cesta k PEM
 FLEXI_TIMEOUT = 30
+
+# --- E-mail (odesílání faktur) ------------------------------------------------
+EMAIL_HOST = env("EMAIL_HOST", default="email.rudolf-net.cz")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_TIMEOUT = 30
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="office@rudolf.cz")
+if DEBUG and not EMAIL_HOST_USER:
+    # vývoj bez SMTP: e-maily se jen vypíšou do konzole
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # --- Příjem faktur (IMAP) ---------------------------------------------------
 INGEST_IMAP_HOST = env("INGEST_IMAP_HOST", default="email.rudolf-net.cz")
