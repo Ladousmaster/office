@@ -4,10 +4,10 @@ Nový dodavatel: modul s parsuj(text) + funkce normalizuj(v) -> doklad, a zázna
 """
 from decimal import Decimal
 
-from . import br, rittal
+from . import abra, br, rittal
 
 
-def _rittal(text):
+def _rittal(text, **kw):
     v = rittal.parsuj(text)
     return {
         "dodavatel": {"nazev": "Rittal s.r.o.", "ico": "26687356", "dic": "CZ26687356"},
@@ -22,7 +22,7 @@ def _rittal(text):
     }, v.kontroly
 
 
-def _br(text):
+def _br(text, **kw):
     v = br.parsuj(text)
     ref = "; ".join(f"{k.replace('Referencni cislo ', 'ref. ')}: {h}" for k, h in v.reference.items() if h)
     return {
@@ -38,16 +38,25 @@ def _br(text):
     }, v.kontroly
 
 
+# parser pro konkrétního dodavatele (podle IČO v textu): (název, funkce, potřebuje text s rozložením)
 PARSERY = {
-    "26687356": ("rittal", _rittal),
-    "25328719": ("br", _br),
+    "26687356": ("rittal", _rittal, False),
+    "25328719": ("br", _br, False),
 }
+
+# parser podle šablony (podle značky v textu) – pro všechny dodavatele, kteří fakturují z daného systému
+SABLONY = [
+    (abra.ZNACKA, "ABRA", abra.parsuj, True),
+]
 
 
 def najdi(text: str):
-    """Podle IČO v textu PDF vrátí (název parseru, funkce) nebo None."""
+    """Vrátí (název, funkce, layout) – nejdřív podle IČO dodavatele, pak podle šablony. Jinak None."""
     bez_mezer = text.replace(" ", "")
     for ico, p in PARSERY.items():
         if ico in bez_mezer:
             return p
+    for znacka, jmeno, fn, layout in SABLONY:
+        if znacka.search(text):
+            return jmeno, fn, layout
     return None

@@ -157,9 +157,9 @@ def vytez(prilohy: list[tuple[str, bytes]], ico_firmy: str = "", dic_firmy: str 
             continue
         parser = dodavatele.najdi(t)
         if parser:
-            jmeno, fn = parser
+            jmeno, fn, layout = parser
             try:
-                d, k = fn(t)
+                d, k = fn(pdf.text(data, layout=True) if layout else t, ico_firmy=ico_firmy)
                 if not d.get("cislo_uctu") and not d.get("iban"):
                     d["cislo_uctu"] = heuristika.ucet(t)
                 pridej(_doplnit(d), f"parser {jmeno}", i, poznamky + k)
