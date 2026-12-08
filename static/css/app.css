@@ -60,7 +60,7 @@ code, .mono { font-family: var(--mono); }
 .uzivatel a:hover, .uzivatel button:hover { color: #fff; text-decoration: none; }
 
 .hlavni { min-width: 0; }
-.obsah { padding: 32px 40px 60px; max-width: 1280px; }
+.obsah { padding: 32px 40px 60px; max-width: 1600px; }
 .obsah-uzky { max-width: 760px; }
 .menu-prepinac { display: none; }
 
@@ -208,3 +208,13 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); ve
   .s3, .s4, .s6, .s8 { grid-column: span 12; }
   .souhrn { width: 100%; }
 }
+
+/* -K1 přijaté */
+.stav-prijato { background: var(--tag-bg); color: var(--tag-fg); }
+.stav-bez_priloh { background: #ECEDF2; color: var(--muted); }
+.stav-nezarazeno { background: var(--err-bg); color: var(--err); }
+.prilohy-seznam { list-style: none; margin: 0; padding: 0; }
+.prilohy-seznam li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.prilohy-seznam li:first-child { border-top: 0; }
+.prilohy-seznam .typ { font: 600 11px var(--mono, monospace); background: var(--tag-bg); color: var(--tag-fg); border-radius: 4px; padding: 2px 6px; }
+.prilohy-seznam .vel { color: var(--muted-2); font-size: 13px; margin-left: auto; }

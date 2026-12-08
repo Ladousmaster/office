@@ -10,6 +10,7 @@ admin.site.login = login_required(admin.site.login)
 urlpatterns = [
     path("", include("core.urls")),
     path("faktury/", include("faktury.urls")),
+    path("prijate/", include("ingest.urls")),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

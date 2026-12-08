@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block head_title %}Přijaté faktury{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K1 · přijaté faktury</div><h1>Přijaté faktury</h1></div>
+</div>
+
+<div class="filtry">
+  <a href="?" class="{% if not stav %}vybrano{% endif %}">Vše</a>
+  {% for k, n in stavy %}{% if k != 'nezarazeno' or user.is_superuser %}<a href="?stav={{ k }}" class="{% if stav == k %}vybrano{% endif %}">{{ n }}</a>{% endif %}{% endfor %}
+  <form method="get">
+    {% if stav %}<input type="hidden" name="stav" value="{{ stav }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Předmět, odesílatel, soubor…" style="width:260px">
+  </form>
+</div>
+
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Staženo</th><th>Od</th><th>Předmět</th><th class="c">Příloh</th><th>Stav</th></tr></thead>
+    <tbody>
+    {% for z in zpravy %}
+      <tr>
+        <td><a href="{% url 'ingest:detail' z.pk %}">{{ z.prijato|date:"j. n. Y H:i" }}</a></td>
+        <td>{{ z.odesilatel }}</td>
+        <td><a href="{% url 'ingest:detail' z.pk %}"><strong>{{ z.predmet|default:"(bez předmětu)" }}</strong></a></td>
+        <td class="c">{{ z.pocet_priloh }}</td>
+        <td><span class="stav stav-{{ z.stav }}">{{ z.get_stav_display }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="prazdne">Žádné přijaté zprávy.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

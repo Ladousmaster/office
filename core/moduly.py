@@ -16,7 +16,7 @@ class Modul:
 
 
 MODULY: dict[str, Modul] = {m.kod: m for m in [
-    Modul("ingest", "Přijaté faktury", "-K1", "admin:ingest_prijatazprava_changelist",
+    Modul("ingest", "Přijaté faktury", "-K1", "ingest:seznam",
           "Příjem faktur e-mailem, vytěžení ISDOC/PDF, schvalování."),
     Modul("faktury", "Vydané faktury", "-K2", "faktury:seznam",
           "Vystavení faktur, PDF s QR Platbou, odeslání e-mailem, periodické faktury."),

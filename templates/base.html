@@ -46,7 +46,7 @@
       <div class="kdo">{{ user.get_full_name|default:user.username }}</div>
       <a href="{% url 'mfa_index' %}">Dvoufázové ověření</a>
       <a href="{% url 'account_change_password' %}">Změna hesla</a>
-      {% if user.is_staff %}<a href="{% url 'admin:index' %}">Správa systému</a>{% endif %}
+      {% if user.is_superuser %}<a href="{% url 'admin:index' %}" title="Firmy, uživatelé, moduly">⚙ Správa (admin)</a>{% endif %}
       <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Odhlásit se</button></form>
     </div>
   </aside>

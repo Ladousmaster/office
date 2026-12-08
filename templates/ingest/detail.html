@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block head_title %}{{ z.predmet|default:"Přijatá zpráva" }}{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K1 · <a href="{% url 'ingest:seznam' %}">přijaté faktury</a></div>
+    <h1>{{ z.predmet|default:"(bez předmětu)" }} <span class="stav stav-{{ z.stav }}">{{ z.get_stav_display }}</span></h1></div>
+  <div class="akce"><a class="tl" href="{% url 'ingest:eml' z.pk %}">Stáhnout originál (.eml)</a></div>
+</div>
+
+<div class="detail-hlava">
+  <div class="karta">
+    <dl class="dl">
+      <dt>Od</dt><dd>{{ z.odesilatel }}</dd>
+      <dt>Komu</dt><dd>{{ z.prijemce|default:"—" }}</dd>
+      <dt>Odesláno</dt><dd>{{ z.datum|date:"j. n. Y H:i"|default:"—" }}</dd>
+      <dt>Staženo</dt><dd>{{ z.prijato|date:"j. n. Y H:i" }}</dd>
+      {% if user.is_superuser %}<dt>Firma</dt><dd>{{ z.firma|default:"nezařazeno" }}</dd>{% endif %}
+    </dl>
+  </div>
+  <div class="karta" style="grid-column: span 2">
+    <h2 style="margin-top:0">Přílohy</h2>
+    <ul class="prilohy-seznam">
+    {% for p in prilohy %}
+      <li>
+        <span class="typ">{{ p.get_typ_display }}</span>
+        {% if p.typ == 'pdf' %}<a href="{% url 'ingest:priloha' p.pk %}" target="nahled">{{ p.nazev }}</a>{% else %}{{ p.nazev }}{% endif %}
+        {% if p.duplicita %}<span class="stav stav-koncept" title="Stejný soubor už dříve přišel">duplicita</span>{% endif %}
+        <span class="vel">{{ p.velikost|filesizeformat }}</span>
+        <a class="tl tl-male" href="{% url 'ingest:priloha' p.pk %}?stahnout=1">Stáhnout</a>
+      </li>
+    {% empty %}
+      <li>Žádné použitelné přílohy.</li>
+    {% endfor %}
+    </ul>
+  </div>
+</div>
+
+{% if nahled %}
+<iframe class="nahled-pdf" name="nahled" src="{% url 'ingest:priloha' nahled.pk %}" title="Náhled přílohy" style="margin-top:16px"></iframe>
+{% endif %}
+{% endblock %}

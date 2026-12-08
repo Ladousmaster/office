@@ -7,6 +7,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from core.pristup import modul_vyzadovan
 
@@ -63,6 +64,7 @@ def detail(request, pk):
     })
 
 
+@xframe_options_sameorigin
 @modul_vyzadovan(M)
 def pdf(request, pk):
     f = _faktura(request, pk)

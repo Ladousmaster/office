@@ -61,12 +61,12 @@
 
 {% if prijate %}
 <div class="zahlavi" style="margin-top:32px"><div><div class="nad">-K1</div><h2 style="margin:4px 0 0">Přijaté faktury</h2></div>
-  <div class="akce"><a class="tl" href="{% url 'admin:ingest_prijatazprava_changelist' %}">Přijaté zprávy</a></div>
+  <div class="akce"><a class="tl" href="{% url 'ingest:seznam' %}">Přijaté faktury</a></div>
 </div>
 <div class="mrizka mrizka-4">
-  <div class="ukazatel"><div class="popis">Čeká na vytěžení</div><div class="hodnota">{{ prijate.ceka }}</div><div class="pod">přijatých dokladů</div></div>
-  <div class="ukazatel"><div class="popis">Přijato tento měsíc</div><div class="hodnota">{{ prijate.tento_mesic }}</div><div class="pod">e-mailů s fakturou</div></div>
-  {% if prijate.nezarazeno %}<div class="ukazatel varovani"><div class="popis">Nezařazené (všechny firmy)</div><div class="hodnota">{{ prijate.nezarazeno }}</div><div class="pod">neznámý příjemce</div></div>{% endif %}
+  <a class="ukazatel" href="{% url 'ingest:seznam' %}?stav=prijato"><div class="popis">Čeká na vytěžení</div><div class="hodnota">{{ prijate.ceka }}</div><div class="pod">přijatých dokladů</div></a>
+  <a class="ukazatel" href="{% url 'ingest:seznam' %}"><div class="popis">Přijato tento měsíc</div><div class="hodnota">{{ prijate.tento_mesic }}</div><div class="pod">e-mailů s fakturou</div></a>
+  {% if prijate.nezarazeno %}<a class="ukazatel varovani" href="{% url 'ingest:seznam' %}?stav=nezarazeno"><div class="popis">Nezařazené (všechny firmy)</div><div class="hodnota">{{ prijate.nezarazeno }}</div><div class="pod">neznámý příjemce</div></a>{% endif %}
 </div>
 {% endif %}
 
