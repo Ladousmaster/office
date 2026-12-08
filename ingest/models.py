@@ -5,7 +5,9 @@ from core.models import Firma, FiremniModel
 
 
 def _slozka_firmy(firma):
-    return firma.flexi_kod if firma else "nezarazeno"
+    if not firma:
+        return "nezarazeno"
+    return firma.flexi_kod or f"firma-{firma.pk}"
 
 
 def cesta_eml(instance, filename):

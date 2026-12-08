@@ -31,8 +31,8 @@ class Firma(models.Model):
     ico = models.CharField("IČO", max_length=12, blank=True)
     dic = models.CharField("DIČ", max_length=14, blank=True)
     flexi_kod = models.CharField(
-        "kód firmy ve Flexi", max_length=100, unique=True,
-        help_text="Část URL /c/<kod>/, např. rudolf___services_s_r_o_",
+        "kód firmy ve Flexi", max_length=100, blank=True,
+        help_text="Část URL /c/<kod>/, např. rudolf___services_s_r_o_. Prázdné = firma bez ABRA Flexi.",
     )
     email_faktury = models.EmailField(
         "e-mail pro přijaté faktury", blank=True,
@@ -41,10 +41,14 @@ class Firma(models.Model):
     aktivni = models.BooleanField("aktivní", default=True)
     vytvoreno = models.DateTimeField(auto_now_add=True)
 
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+
     class Meta:
         verbose_name = "firma"
         verbose_name_plural = "firmy"
         ordering = ["nazev"]
+        constraints = [models.UniqueConstraint(fields=["flexi_kod"], condition=~models.Q(flexi_kod=""),
+                                               name="uniq_firma_flexi_kod")]
 
     def __str__(self):
         return self.nazev
