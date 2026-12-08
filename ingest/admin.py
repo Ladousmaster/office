@@ -50,5 +50,25 @@ class PrijataZpravaAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+
+from .models import PrijatyDoklad, TypDokladu  # noqa: E402
+
+
+@admin.register(TypDokladu)
+class TypDokladuAdmin(admin.ModelAdmin):
+    list_display = ("kod", "nazev", "firma", "vychozi", "aktivni")
+    list_filter = ("firma", "aktivni")
+
+
+@admin.register(PrijatyDoklad)
+class PrijatyDokladAdmin(admin.ModelAdmin):
+    list_display = ("vytvoreno", "dodavatel_nazev", "cislo_dokladu", "k_uhrade", "stav", "zdroj", "flexi_kod", "firma")
+    list_filter = ("stav", "zdroj", "firma")
+    search_fields = ("dodavatel_nazev", "dodavatel_ico", "cislo_dokladu", "variabilni_symbol", "flexi_kod")
+    readonly_fields = [f.name for f in PrijatyDoklad._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
     def has_delete_permission(self, request, obj=None):
         return False

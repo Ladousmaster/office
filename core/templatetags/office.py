@@ -17,3 +17,12 @@ def kc(castka, mena=""):
 @register.filter
 def mnozstvi(m):
     return _mn(m) if m not in (None, "") else ""
+
+
+@register.filter
+def get_item(slovnik, klic):
+    """{{ pocty|get_item:k }} – hodnota ze slovníku podle proměnné."""
+    try:
+        return slovnik.get(klic)
+    except AttributeError:
+        return None

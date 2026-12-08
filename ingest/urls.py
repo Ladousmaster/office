@@ -5,7 +5,9 @@ from . import views
 app_name = "ingest"
 urlpatterns = [
     path("", views.seznam, name="seznam"),
-    path("<int:pk>/", views.detail, name="detail"),
-    path("<int:pk>/eml/", views.eml, name="eml"),
+    path("doklad/<int:pk>/", views.doklad, name="doklad"),
+    path("emaily/", views.zpravy, name="zpravy"),
+    path("emaily/<int:pk>/", views.detail, name="detail"),
+    path("emaily/<int:pk>/eml/", views.eml, name="eml"),
     path("priloha/<int:pk>/", views.priloha, name="priloha"),
 ]

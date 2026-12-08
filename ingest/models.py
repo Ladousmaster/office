@@ -1,7 +1,7 @@
 from django.db import models
 from django.utils import timezone
 
-from core.models import Firma
+from core.models import Firma, FiremniModel
 
 
 def _slozka_firmy(firma):
@@ -21,6 +21,7 @@ class PrijataZprava(models.Model):
 
     class Stav(models.TextChoices):
         PRIJATO = "prijato", "Přijato – čeká na vytěžení"
+        VYTEZENO = "vytezeno", "Vytěženo"
         BEZ_PRILOH = "bez_priloh", "Bez použitelné přílohy"
         NEZARAZENO = "nezarazeno", "Nezařazeno – neznámá firma"
 
@@ -68,3 +69,113 @@ class Priloha(models.Model):
 
     def __str__(self):
         return self.nazev
+
+
+class TypDokladu(FiremniModel):
+    """Typ přijaté faktury v ABRA Flexi (typ-faktury-prijate), např. FAP – faktura přijatá, FAPS – služby."""
+    kod = models.CharField("kód ve Flexi", max_length=20)
+    nazev = models.CharField("název", max_length=100)
+    vychozi = models.BooleanField("výchozí", default=False)
+    aktivni = models.BooleanField("aktivní", default=True)
+
+    class Meta:
+        verbose_name = "typ přijaté faktury"
+        verbose_name_plural = "typy přijatých faktur"
+        ordering = ["-vychozi", "kod"]
+        constraints = [models.UniqueConstraint(fields=["firma", "kod"], name="uniq_typdokladu_kod")]
+
+    def __str__(self):
+        return f"{self.kod} – {self.nazev}"
+
+
+class PrijatyDoklad(FiremniModel):
+    """Jedna vytěžená přijatá faktura. Zdrojová data (puvodni) se nemění, opravy jdou do polí."""
+
+    class Stav(models.TextChoices):
+        KE_KONTROLE = "kontrola", "Ke kontrole"
+        SCHVALENO = "schvaleno", "Schváleno – čeká na zápis"
+        ZAPSANO = "zapsano", "Zapsáno v ABRA"
+        CHYBA = "chyba", "Chyba zápisu"
+        ZAMITNUTO = "zamitnuto", "Zamítnuto"
+
+    zprava = models.ForeignKey(PrijataZprava, on_delete=models.PROTECT, related_name="doklady")
+    priloha = models.ForeignKey(Priloha, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+                                verbose_name="PDF dokladu")
+    stav = models.CharField(max_length=12, choices=Stav.choices, default=Stav.KE_KONTROLE, db_index=True)
+    zdroj = models.CharField("vytěženo z", max_length=30, blank=True)
+    typ_isdoc = models.CharField("druh dokladu", max_length=80, blank=True)
+    typ_dokladu = models.ForeignKey(TypDokladu, on_delete=models.PROTECT, null=True, blank=True,
+                                    verbose_name="typ dokladu (ABRA)")
+
+    dodavatel_nazev = models.CharField("dodavatel", max_length=255, blank=True)
+    dodavatel_ico = models.CharField("IČO", max_length=12, blank=True, db_index=True)
+    dodavatel_dic = models.CharField("DIČ", max_length=14, blank=True)
+    cislo_dokladu = models.CharField("číslo dokladu dodavatele", max_length=40, blank=True)
+    variabilni_symbol = models.CharField("VS", max_length=10, blank=True)
+    konstantni_symbol = models.CharField("KS", max_length=10, blank=True)
+    datum_vystaveni = models.DateField("vystaveno", null=True, blank=True)
+    duzp = models.DateField("DUZP", null=True, blank=True)
+    datum_splatnosti = models.DateField("splatnost", null=True, blank=True)
+    mena = models.CharField("měna", max_length=3, default="CZK")
+    prenesena = models.BooleanField("přenesená daňová povinnost", default=False)
+
+    zaklad_zakl = models.DecimalField("základ 21 %", max_digits=14, decimal_places=2, default=0)
+    dph_zakl = models.DecimalField("DPH 21 %", max_digits=14, decimal_places=2, default=0)
+    zaklad_sniz = models.DecimalField("základ 12 %", max_digits=14, decimal_places=2, default=0)
+    dph_sniz = models.DecimalField("DPH 12 %", max_digits=14, decimal_places=2, default=0)
+    zaklad_osv = models.DecimalField("osvobozeno / 0 %", max_digits=14, decimal_places=2, default=0)
+    zalohy = models.DecimalField("odečtené zálohy", max_digits=14, decimal_places=2, default=0)
+    k_uhrade = models.DecimalField("k úhradě", max_digits=14, decimal_places=2, null=True, blank=True)
+
+    cislo_uctu = models.CharField("účet dodavatele", max_length=40, blank=True)
+    iban = models.CharField("IBAN", max_length=34, blank=True)
+    popis = models.CharField("popis", max_length=255, blank=True,
+                             help_text="Text dokladu v ABRĚ (co se nakupovalo).")
+    zakazka = models.CharField("zakázka (kód ve Flexi)", max_length=40, blank=True)
+    reference = models.CharField("objednávka / reference", max_length=255, blank=True)
+    poznamka = models.TextField("interní poznámka", blank=True)
+
+    polozky = models.JSONField("položky", default=list, blank=True)
+    puvodni = models.JSONField("vytěžená data (originál)", default=dict, blank=True)
+    kontroly = models.JSONField(default=list, blank=True)
+
+    flexi_id = models.CharField("ID ve Flexi", max_length=20, blank=True)
+    flexi_kod = models.CharField("číslo dokladu v ABRĚ", max_length=40, blank=True)
+    zapsano = models.DateTimeField("zapsáno", null=True, blank=True)
+    zapsal = models.ForeignKey("core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    chyba = models.TextField("chyba zápisu", blank=True)
+
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    zmeneno = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "přijatý doklad"
+        verbose_name_plural = "přijaté doklady"
+        ordering = ["-vytvoreno"]
+
+    def __str__(self):
+        return f"{self.dodavatel_nazev or self.dodavatel_ico or '?'} {self.cislo_dokladu}"
+
+    @property
+    def upravitelny(self):
+        return self.stav in (self.Stav.KE_KONTROLE, self.Stav.CHYBA)
+
+    @property
+    def dph_celkem(self):
+        return self.dph_zakl + self.dph_sniz
+
+    @property
+    def zaklad_celkem(self):
+        return self.zaklad_zakl + self.zaklad_sniz + self.zaklad_osv
+
+    @property
+    def pocet_chyb(self):
+        return sum(1 for k in self.kontroly if k.get("uroven") == "chyba")
+
+    def rozpis(self) -> list[dict]:
+        r = []
+        for sazba, z, h in (("21", self.zaklad_zakl, self.dph_zakl), ("12", self.zaklad_sniz, self.dph_sniz),
+                            ("0", self.zaklad_osv, 0)):
+            if z or h:
+                r.append({"sazba": sazba, "zaklad": z, "dph": h})
+        return r

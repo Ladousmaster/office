@@ -157,6 +157,8 @@ FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
 _verify = env.str("FLEXI_VERIFY_SSL", default="True")
 FLEXI_VERIFY_SSL = {"true": True, "false": False}.get(_verify.lower(), _verify)  # True/False nebo cesta k PEM
 FLEXI_TIMEOUT = 30
+# Připíchnutý certifikát Flexi (SHA-256 otisk) – jen dokud server nemá certifikát od CA. Prázdné = běžné ověření.
+FLEXI_CERT_SHA256 = env("FLEXI_CERT_SHA256", default="")
 
 # --- E-mail (odesílání faktur) ------------------------------------------------
 EMAIL_HOST = env("EMAIL_HOST", default="email.rudolf-net.cz")
@@ -180,6 +182,11 @@ INGEST_PRESOUVAT = env.bool("INGEST_PRESOUVAT", default=True)
 INGEST_SLOZKA_OK = "Zpracovano"   # bez diakritiky – IMAP názvy složek
 INGEST_SLOZKA_CHYBA = "Chyba"
 INGEST_MAX_PRILOHA = 25 * 1024 * 1024
+
+# Vytěžení lokálním LLM (Ollama). Prázdné = vypnuto, doklady bez parseru se předvyplní jen z textu.
+OLLAMA_URL = env("OLLAMA_URL", default="")          # např. http://127.0.0.1:11434
+OLLAMA_MODEL = env("OLLAMA_MODEL", default="")      # např. gemma4:12b
+OLLAMA_TIMEOUT = env.int("OLLAMA_TIMEOUT", default=600)
 
 # --- Logování ---------------------------------------------------------------
 LOGGING = {

@@ -27,5 +27,11 @@ class Command(BaseCommand):
         self.stdout.write(
             f"nové: {v['nove']}, už uložené: {v['uz_ulozene']}, chyby: {v['chyby']}"
         )
+        # vytěžení nových zpráv – chyba vytěžení nesmí zastavit příjem
+        from ingest.doklady import vytez_cekajici
+        try:
+            self.stdout.write(f"vytěženo zpráv: {vytez_cekajici()}")
+        except Exception as e:
+            self.stderr.write(f"vytěžení selhalo: {e}")
         if v["chyby"]:
             raise CommandError(f"{v['chyby']} zpráv skončilo ve složce {settings.INGEST_SLOZKA_CHYBA}.")

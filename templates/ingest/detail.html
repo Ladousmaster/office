@@ -2,7 +2,7 @@
 {% block head_title %}{{ z.predmet|default:"Přijatá zpráva" }}{% endblock %}
 {% block content %}
 <div class="zahlavi">
-  <div><div class="nad">-K1 · <a href="{% url 'ingest:seznam' %}">přijaté faktury</a></div>
+  <div><div class="nad">-K1 · <a href="{% url 'ingest:zpravy' %}">přijaté e-maily</a></div>
     <h1>{{ z.predmet|default:"(bez předmětu)" }} <span class="stav stav-{{ z.stav }}">{{ z.get_stav_display }}</span></h1></div>
   <div class="akce"><a class="tl" href="{% url 'ingest:eml' z.pk %}">Stáhnout originál (.eml)</a></div>
 </div>
@@ -34,6 +34,15 @@
     </ul>
   </div>
 </div>
+
+{% if doklady %}
+<div class="karta" style="margin-top:16px">
+  <h2 style="margin-top:0">Vytěžené doklady</h2>
+  <ul class="prilohy-seznam">
+  {% for d in doklady %}<li><a href="{% url 'ingest:doklad' d.pk %}"><strong>{{ d.dodavatel_nazev|default:"?" }} {{ d.cislo_dokladu }}</strong></a> <span class="stav stav-d-{{ d.stav }}">{{ d.get_stav_display }}</span><span class="vel">{{ d.zdroj }}</span></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 {% if nahled %}
 <iframe class="nahled-pdf" name="nahled" src="{% url 'ingest:priloha' nahled.pk %}" title="Náhled přílohy" style="margin-top:16px"></iframe>

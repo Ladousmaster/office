@@ -13,3 +13,5 @@ requests>=2.32,<3
 django-allauth[mfa]>=65.23
 reportlab>=4.2
 pillow>=11
+pdfplumber>=0.11
+pypdf>=5

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}{{ d.dodavatel_nazev|default:"Přijatý doklad" }} {{ d.cislo_dokladu }}{% endblock %}
+{% block obsah_trida %}obsah-siroky{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K1 · <a href="{% url 'ingest:seznam' %}">přijaté faktury</a> · <a href="{% url 'ingest:detail' d.zprava_id %}">e-mail</a></div>
+    <h1>{{ d.dodavatel_nazev|default:"Neznámý dodavatel" }} {{ d.cislo_dokladu }} <span class="stav stav-d-{{ d.stav }}">{{ d.get_stav_display }}</span></h1>
+    <div class="napoveda">Vytěženo: {{ d.zdroj }}{% if d.typ_isdoc %} · {{ d.typ_isdoc }}{% endif %}{% if d.reference %} · {{ d.reference }}{% endif %}</div>
+  </div>
+  <div class="akce">{% if dalsi %}<a class="tl" href="{% url 'ingest:doklad' dalsi.pk %}">Další ke kontrole →</a>{% endif %}</div>
+</div>
+
+<div class="kontrola">
+  <div class="kontrola-pdf">
+    {% if d.priloha %}<iframe class="nahled-pdf" src="{% url 'ingest:priloha' d.priloha_id %}" title="PDF faktury"></iframe>
+    {% else %}<div class="karta prazdne">Doklad nemá PDF (přišel jen ISDOC).</div>{% endif %}
+  </div>
+
+  <div class="kontrola-data">
+    {% if d.kontroly %}
+    <ul class="kontroly">
+      {% for k in d.kontroly %}<li class="{{ k.uroven }}">{{ k.text }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if d.chyba %}<ul class="zpravy"><li class="error">Poslední zápis do ABRY: {{ d.chyba }}</li></ul>{% endif %}
+
+    {% if form %}
+    <form method="post" class="karta" id="doklad">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<ul class="zpravy">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="formular">
+        {% include "_pole.html" with f=form.typ_dokladu tr="s12" %}
+        {% include "_pole.html" with f=form.dodavatel_nazev tr="s12" %}
+        {% include "_pole.html" with f=form.dodavatel_ico tr="s6" %}
+        {% include "_pole.html" with f=form.dodavatel_dic tr="s6" %}
+        {% include "_pole.html" with f=form.cislo_dokladu tr="s6" %}
+        {% include "_pole.html" with f=form.variabilni_symbol tr="s3" %}
+        {% include "_pole.html" with f=form.konstantni_symbol tr="s3" %}
+        {% include "_pole.html" with f=form.datum_vystaveni tr="s4" %}
+        {% include "_pole.html" with f=form.duzp tr="s4" %}
+        {% include "_pole.html" with f=form.datum_splatnosti tr="s4" %}
+      </div>
+      <h3>Částky</h3>
+      <div class="formular">
+        {% include "_pole.html" with f=form.zaklad_zakl tr="s6" %}
+        {% include "_pole.html" with f=form.dph_zakl tr="s6" %}
+        {% include "_pole.html" with f=form.zaklad_sniz tr="s6" %}
+        {% include "_pole.html" with f=form.dph_sniz tr="s6" %}
+        {% include "_pole.html" with f=form.zaklad_osv tr="s6" %}
+        {% include "_pole.html" with f=form.zalohy tr="s6" %}
+        {% include "_pole.html" with f=form.k_uhrade tr="s6" %}
+        {% include "_pole.html" with f=form.mena tr="s6" %}
+        {% include "_pole.html" with f=form.prenesena tr="s12" %}
+      </div>
+      <h3>Platba a zaúčtování</h3>
+      <div class="formular">
+        {% include "_pole.html" with f=form.cislo_uctu tr="s6" %}
+        {% include "_pole.html" with f=form.iban tr="s6" %}
+        {% include "_pole.html" with f=form.popis tr="s12" %}
+        {% include "_pole.html" with f=form.zakazka tr="s6" %}
+        {% include "_pole.html" with f=form.poznamka tr="s12" %}
+      </div>
+      {% if nav_zapis %}
+      <div class="akce" style="margin-top:12px">
+        <button class="tl tl-hlavni" name="akce" value="schvalit">{% if flexi %}Schválit a zapsat do ABRY{% else %}Schválit{% endif %}</button>
+        <button class="tl" name="akce" value="ulozit">Uložit a zkontrolovat</button>
+        <button class="tl tl-nebezpecne" name="akce" value="zamitnout" formnovalidate onclick="return confirm('Zamítnout? Doklad se nezapíše do ABRY.')">Zamítnout</button>
+      </div>
+      {% endif %}
+    </form>
+    {% else %}
+    <div class="karta">
+      <dl class="dl">
+        <dt>Typ dokladu</dt><dd>{{ d.typ_dokladu|default:"—" }}</dd>
+        <dt>Dodavatel</dt><dd>{{ d.dodavatel_nazev }} · IČO {{ d.dodavatel_ico }}{% if d.dodavatel_dic %} · {{ d.dodavatel_dic }}{% endif %}</dd>
+        <dt>Číslo / VS</dt><dd>{{ d.cislo_dokladu }} / {{ d.variabilni_symbol }}</dd>
+        <dt>Vystaveno / DUZP</dt><dd>{{ d.datum_vystaveni|date:"j. n. Y" }} / {{ d.duzp|date:"j. n. Y" }}</dd>
+        <dt>Splatnost</dt><dd>{{ d.datum_splatnosti|date:"j. n. Y" }}</dd>
+        {% for r in d.rozpis %}<dt>Základ {{ r.sazba }} %</dt><dd>{{ r.zaklad|kc }} + DPH {{ r.dph|kc }}</dd>{% endfor %}
+        <dt>K úhradě</dt><dd>{{ d.k_uhrade|kc:d.mena }}</dd>
+        <dt>Účet</dt><dd>{{ d.cislo_uctu|default:d.iban|default:"—" }}</dd>
+        {% if d.flexi_kod %}<dt>V ABRĚ</dt><dd>{{ d.flexi_kod }}{% if d.zapsano %} · {{ d.zapsano|date:"j. n. Y H:i" }}{% endif %}{% if d.zapsal %} · {{ d.zapsal }}{% endif %}</dd>{% endif %}
+      </dl>
+      {% if nav_zapis %}
+      <form method="post" class="akce" style="margin-top:14px">
+        {% csrf_token %}
+        {% if d.stav == 'schvaleno' or d.stav == 'chyba' %}
+          {% if flexi %}<button class="tl tl-hlavni" name="akce" value="zapsat">Zapsat do ABRY</button>{% endif %}
+          <button class="tl tl-nebezpecne" name="akce" value="zamitnout">Zamítnout</button>
+        {% elif d.stav == 'zamitnuto' %}
+          <button class="tl" name="akce" value="obnovit">Vrátit ke kontrole</button>
+        {% endif %}
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if nav_zapis and d.stav != 'zapsano' and d.stav != 'zamitnuto' %}
+    <details class="karta">
+      <summary>Zapsáno do ABRY ručně?</summary>
+      <form method="post" style="display:flex;gap:8px;align-items:flex-end;margin-top:10px">
+        {% csrf_token %}
+        <div class="pole" style="flex:1">{{ rucne_form.flexi_kod.label_tag }}{{ rucne_form.flexi_kod }}</div>
+        <button class="tl" name="akce" value="rucne">Označit jako zapsané</button>
+      </form>
+      <p class="napoveda">Pro doklady, které aplikace zatím nezapíše sama (zálohy, přenesená daňová povinnost, cizí měna).</p>
+    </details>
+    {% endif %}
+
+    {% if d.polozky %}
+    <details class="karta">
+      <summary>Položky z faktury ({{ d.polozky|length }})</summary>
+      <div class="tabulka-obal" style="margin-top:10px"><table class="tabulka">
+        <thead><tr><th>Artikl</th><th>Popis</th><th class="c">Mn.</th><th>MJ</th><th class="c">Cena/MJ</th><th class="c">Celkem</th></tr></thead>
+        <tbody>{% for p in d.polozky %}<tr><td>{{ p.artikl }}</td><td>{{ p.popis }}</td><td class="c">{{ p.mnozstvi|mnozstvi }}</td><td>{{ p.mj }}</td><td class="c">{{ p.cena_mj|kc }}</td><td class="c">{{ p.zaklad|kc }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+
+    {% if nav_zapis and d.stav == 'kontrola' %}
+    <form method="post" style="margin-top:8px" onsubmit="return confirm('Vytěžit znovu? Ruční opravy u tohoto dokladu se ztratí.')">
+      {% csrf_token %}<button class="tl tl-male" name="akce" value="vytezit">Vytěžit znovu</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

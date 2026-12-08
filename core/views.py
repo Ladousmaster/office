@@ -36,9 +36,12 @@ def prehled(request):
         }
 
     if firma.ma_modul("ingest"):
-        from ingest.models import PrijataZprava
+        from ingest.models import PrijataZprava, PrijatyDoklad
         z = PrijataZprava.objects.filter(firma=firma)
+        dk = PrijatyDoklad.objects.filter(firma=firma)
         ctx["prijate"] = {
+            "ke_kontrole": dk.filter(stav=PrijatyDoklad.Stav.KE_KONTROLE).count(),
+            "k_zapisu": dk.filter(stav__in=[PrijatyDoklad.Stav.SCHVALENO, PrijatyDoklad.Stav.CHYBA]).count(),
             "ceka": z.filter(stav=PrijataZprava.Stav.PRIJATO).count(),
             "nezarazeno": PrijataZprava.objects.filter(stav=PrijataZprava.Stav.NEZARAZENO).count()
             if request.user.is_superuser else 0,

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Přijaté faktury{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K1 · přijaté faktury</div><h1>Přijaté faktury</h1></div>
+</div>
+{% include "ingest/_zalozky.html" with zalozka="doklady" %}
+
+{% if cekajici_zpravy %}<ul class="zpravy"><li class="info">{{ cekajici_zpravy }} e-mail{{ cekajici_zpravy|pluralize:"y,ů" }} čeká na vytěžení – proběhne při příštím stažení pošty (do 5 minut).</li></ul>{% endif %}
+
+<div class="filtry">
+  {% for k, n in stavy %}<a href="?stav={{ k }}" class="{% if stav == k %}vybrano{% endif %}">{{ n }}{% with p=pocty|get_item:k %}{% if p %} <small>{{ p }}</small>{% endif %}{% endwith %}</a>{% endfor %}
+  <form method="get">
+    <input type="hidden" name="stav" value="{{ stav }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Dodavatel, číslo, VS, objednávka…" style="width:260px">
+  </form>
+</div>
+
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Přijato</th><th>Dodavatel</th><th>Číslo dokladu</th><th>Splatnost</th><th class="c">K úhradě</th><th>Typ</th><th>Zdroj</th><th>Stav</th></tr></thead>
+    <tbody>
+    {% for d in doklady %}
+      <tr>
+        <td>{{ d.vytvoreno|date:"j. n. H:i" }}</td>
+        <td><a href="{% url 'ingest:doklad' d.pk %}"><strong>{{ d.dodavatel_nazev|default:d.dodavatel_ico|default:"(neznámý dodavatel)" }}</strong></a></td>
+        <td>{{ d.cislo_dokladu }}{% if d.flexi_kod %}<div class="napoveda">ABRA: {{ d.flexi_kod }}</div>{% endif %}</td>
+        <td>{{ d.datum_splatnosti|date:"j. n. Y" }}</td>
+        <td class="c"><strong>{{ d.k_uhrade|kc }}</strong>{% if d.mena != 'CZK' %} {{ d.mena }}{% endif %}</td>
+        <td>{{ d.typ_dokladu.kod|default:"—" }}</td>
+        <td><span class="napoveda">{{ d.zdroj }}</span></td>
+        <td><span class="stav stav-d-{{ d.stav }}">{{ d.get_stav_display }}</span>{% if d.stav == 'kontrola' and d.pocet_chyb %} <span class="stav stav-d-chyba" title="Chyby v kontrolách">{{ d.pocet_chyb }} ✗</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="prazdne">{% if stav == 'kontrola' %}Nic ke kontrole. 👍{% else %}Žádné doklady.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

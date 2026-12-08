@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block head_title %}Přijaté faktury{% endblock %}
+{% block head_title %}Přijaté e-maily{% endblock %}
 {% block content %}
 <div class="zahlavi">
   <div><div class="nad">-K1 · přijaté faktury</div><h1>Přijaté faktury</h1></div>
 </div>
+{% include "ingest/_zalozky.html" with zalozka="zpravy" %}
 
 <div class="filtry">
   <a href="?" class="{% if not stav %}vybrano{% endif %}">Vše</a>
