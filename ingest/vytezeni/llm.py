@@ -41,6 +41,12 @@ PROMPT = (
 def dostupne() -> bool:
     return bool(getattr(settings, "OLLAMA_URL", "") and getattr(settings, "OLLAMA_MODEL", ""))
 
+def _zkrat(text: str, limit: int = 12000) -> str:
+    """Začátek (hlavička) + konec (rekapitulace DPH, celkem) – položky uprostřed nejsou potřeba."""
+    if len(text) <= limit:
+        return text
+    return text[: limit * 2 // 3] + "\n[…položky vynechány…]\n" + text[-limit // 3:]
+
 
 def vytez(text: str) -> dict | None:
     if not dostupne():
@@ -49,8 +55,8 @@ def vytez(text: str) -> dict | None:
         r = requests.post(
             settings.OLLAMA_URL.rstrip("/") + "/api/chat", timeout=settings.OLLAMA_TIMEOUT,
             json={"model": settings.OLLAMA_MODEL, "stream": False, "think": False, "format": SCHEMA,
-                  "options": {"temperature": 0, "num_ctx": 16384},
-                  "messages": [{"role": "user", "content": PROMPT + text[:40000]}]},
+		"options": {"temperature": 0, "num_ctx": 8192},
+                  "messages": [{"role": "user", "content": PROMPT + _zkrat(text)}]},
         )
         r.raise_for_status()
         v = json.loads(r.json()["message"]["content"])
