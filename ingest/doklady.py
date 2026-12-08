@@ -94,8 +94,12 @@ def prepocitej_kontroly(d: PrijatyDoklad, ulozit=True):
 
 
 @transaction.atomic
-def vytez_zpravu(z: PrijataZprava, znovu=False) -> list[PrijatyDoklad]:
-    """Vytěží přílohy zprávy a založí doklady ke kontrole. Schválené/zapsané doklady nikdy nepřepisuje."""
+def vytez_zpravu(z: PrijataZprava, znovu=False, llm=True) -> list[PrijatyDoklad]:
+    """
+    Vytěží přílohy zprávy a založí doklady ke kontrole. Schválené/zapsané doklady nikdy nepřepisuje.
+    llm=False (webový požadavek): rychlé zdroje hned; když by bylo potřeba LLM, zpráva zůstane
+    ve stavu Přijato a vytěží ji ingest na pozadí. Vrací pak prázdný seznam.
+    """
     if z.firma_id is None:
         return []
     if z.doklady.exists():
@@ -111,7 +115,11 @@ def vytez_zpravu(z: PrijataZprava, znovu=False) -> list[PrijatyDoklad]:
         with p.soubor.open("rb") as f:
             vstup.append((p.nazev, f.read()))
     ico, dic = _ico_firmy(z.firma)
-    vysledky = vytez(vstup, ico_firmy=ico, dic_firmy=dic)
+    vysledky = vytez(vstup, ico_firmy=ico, dic_firmy=dic, llm_povoleno=llm)
+    if any(v.get("llm_pozdeji") for v in vysledky):
+        z.stav = PrijataZprava.Stav.PRIJATO
+        z.save(update_fields=["stav"])
+        return []
 
     doklady = []
     for v in vysledky:

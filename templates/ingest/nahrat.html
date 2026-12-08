@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block head_title %}Nahrát fakturu{% endblock %}
+{% block obsah_trida %}obsah-uzky{% endblock %}
+{% block content %}
+<div class="zahlavi"><div><div class="nad">-K1 · <a href="{% url 'ingest:seznam' %}">přijaté faktury</a></div><h1>Nahrát fakturu</h1></div></div>
+<form method="post" enctype="multipart/form-data" class="karta" id="nahrani">
+  {% csrf_token %}
+  <label class="upload" for="soubory">
+    <input type="file" id="soubory" name="soubory" multiple accept=".pdf,.isdoc,.isdocx,.xml,application/pdf" required>
+    <strong>Přetáhněte sem soubory</strong> nebo klikněte a vyberte
+    <span class="napoveda" id="vybrane">PDF, ISDOC (.isdoc/.isdocx), XML · max. {{ limit_mb }} MB na soubor · najednou až 20</span>
+  </label>
+  <ul class="napoveda" style="margin:14px 0 0;padding-left:18px">
+    <li>Každé PDF se zpracuje jako samostatná faktura.</li>
+    <li>Máte-li k PDF i ISDOC, nahrajte je spolu – podle stejného názvu se spárují.</li>
+    <li>Faktury bez ISDOC a bez známého dodavatele vytěží AI na pozadí (pár minut).</li>
+  </ul>
+  <div class="akce" style="margin-top:16px"><button class="tl tl-hlavni" type="submit">Nahrát a vytěžit</button>
+    <a class="tl" href="{% url 'ingest:seznam' %}">Zpět</a></div>
+</form>
+<script>
+(function () {
+  const vstup = document.getElementById("soubory"), stitek = document.querySelector("label.upload"), info = document.getElementById("vybrane");
+  const ukaz = () => { if (vstup.files.length) info.textContent = [...vstup.files].map(f => f.name).join(", "); };
+  vstup.addEventListener("change", ukaz);
+  ["dragenter", "dragover"].forEach(e => stitek.addEventListener(e, ev => { ev.preventDefault(); stitek.classList.add("nad"); }));
+  ["dragleave", "drop"].forEach(e => stitek.addEventListener(e, ev => { ev.preventDefault(); stitek.classList.remove("nad"); }));
+  stitek.addEventListener("drop", ev => { vstup.files = ev.dataTransfer.files; ukaz(); });
+  document.getElementById("nahrani").addEventListener("submit", ev => { ev.submitter.disabled = true; ev.submitter.textContent = "Nahrávám a vytěžuji…"; });
+})();
+</script>
+{% endblock %}

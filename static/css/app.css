@@ -251,3 +251,9 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); ve
   .kontrola-pdf { position: static; }
   .kontrola-pdf .nahled-pdf { height: 70vh; }
 }
+
+/* nahrání souborů */
+.upload { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 36px 20px; border: 2px dashed var(--line);
+  border-radius: 12px; text-align: center; cursor: pointer; background: var(--bg, #F6F7FA); transition: .15s; }
+.upload.nad, .upload:hover { border-color: var(--orange, #F07C00); background: #FFF6EC; }
+.upload input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }

@@ -101,10 +101,12 @@ def je_isdoc(nazev: str, data: bytes) -> bool:
     return n.endswith(".xml") and b"isdoc.cz/namespace" in data[:4000]
 
 
-def vytez(prilohy: list[tuple[str, bytes]], ico_firmy: str = "", dic_firmy: str = "") -> list[dict]:
+def vytez(prilohy: list[tuple[str, bytes]], ico_firmy: str = "", dic_firmy: str = "",
+          llm_povoleno: bool = True) -> list[dict]:
     """
     prilohy: [(název souboru, obsah)] jedné zprávy.
     Vrací [{"data": doklad, "zdroj": str, "pdf": index PDF přílohy nebo None, "poznamky": [str]}].
+    llm_povoleno=False: pomalé LLM se nevolá; doklad, který by ho potřeboval, dostane "llm_pozdeji": True.
     """
     pdfka = [i for i, (n, b) in enumerate(prilohy) if b[:5] == b"%PDF-" or n.lower().endswith(".pdf")]
     vysledky, videne = [], set()
@@ -166,6 +168,10 @@ def vytez(prilohy: list[tuple[str, bytes]], ico_firmy: str = "", dic_firmy: str 
                 continue
             except Exception as e:
                 poznamky.append(f"✗ parser {jmeno} selhal: {e}")
+        if llm.dostupne() and not llm_povoleno:
+            vysledky.append({"data": _doplnit({}), "zdroj": "čeká na LLM", "pdf": i, "poznamky": [],
+                             "llm_pozdeji": True})
+            continue
         d = llm.vytez(pdf.text(data, layout=True)) if llm.dostupne() else None
         if d:
             pridej(_doplnit(d), "LLM", i, poznamky)

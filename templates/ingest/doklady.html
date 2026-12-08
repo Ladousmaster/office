@@ -4,6 +4,7 @@
 {% block content %}
 <div class="zahlavi">
   <div><div class="nad">-K1 · přijaté faktury</div><h1>Přijaté faktury</h1></div>
+  {% if nav_zapis %}<div class="akce"><a class="tl tl-hlavni" href="{% url 'ingest:nahrat' %}">+ Nahrát fakturu</a></div>{% endif %}
 </div>
 {% include "ingest/_zalozky.html" with zalozka="doklady" %}
 

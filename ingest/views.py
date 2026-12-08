@@ -1,6 +1,8 @@
 """-K1 Přijaté faktury – prohlížení přijatých e-mailů a příloh v aplikaci (ne v adminu)."""
 import mimetypes
+import os
 
+from django.conf import settings
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.core.exceptions import PermissionDenied
@@ -130,19 +132,69 @@ def doklad(request, pk):
                 return _pokracovat(d)
 
         elif akce == "vytezit" and d.stav == d.Stav.KE_KONTROLE:
+            zprava = d.zprava
             try:
-                nove = sluzby.vytez_zpravu(d.zprava, znovu=True)
+                nove = sluzby.vytez_zpravu(zprava, znovu=True, llm=False)
             except ValueError as e:
                 messages.error(request, str(e))
                 return redirect("ingest:doklad", d.pk)
+            if not nove:
+                messages.info(request, "Faktura se vytěží pomocí AI na pozadí – do pár minut bude v seznamu.")
+                return redirect("ingest:seznam")
             messages.info(request, "Vytěženo znovu.")
-            return redirect("ingest:doklad", nove[0].pk) if nove else redirect("ingest:seznam")
+            return redirect("ingest:doklad", nove[0].pk)
 
     return render(request, "ingest/doklad.html", {
         "d": d, "form": form, "rucne_form": rucne_form,
         "chyb": d.pocet_chyb, "dalsi": _dalsi_ke_kontrole(d),
         "flexi": _flexi_pripraveno(d),
     })
+
+
+@modul_vyzadovan("ingest", zapis=True)
+def nahrat(request):
+    """Ruční nahrání faktur ze souborů (PDF, ISDOC). Každé PDF = jeden doklad."""
+    from .nahrani import NahraniChyba, over_soubor, seskup, uloz
+    if request.method == "POST":
+        soubory = request.FILES.getlist("soubory")
+        if not soubory:
+            messages.error(request, "Vyberte aspoň jeden soubor.")
+            return redirect("ingest:nahrat")
+        if len(soubory) > 20:
+            messages.error(request, "Najednou nejvýš 20 souborů.")
+            return redirect("ingest:nahrat")
+        nactene = []
+        try:
+            for f in soubory:
+                if f.size > settings.INGEST_MAX_PRILOHA:
+                    raise NahraniChyba(f"{f.name}: soubor je příliš velký.")
+                data = f.read()
+                over_soubor(f.name, data)
+                nactene.append((os.path.basename(f.name), data))
+        except NahraniChyba as e:
+            messages.error(request, str(e))
+            return redirect("ingest:nahrat")
+
+        doklady, na_pozadi, duplicity = [], 0, 0
+        for skupina in seskup(nactene):
+            z = uloz(request.firma, request.user, skupina)
+            duplicity += z.prilohy.filter(duplicita=True).count()
+            nove = sluzby.vytez_zpravu(z, llm=False)
+            if nove:
+                doklady.extend(nove)
+            else:
+                na_pozadi += 1
+        if duplicity:
+            messages.warning(request, f"{duplicity} soubor(ů) už dříve přišlo – zkontrolujte duplicity.")
+        if na_pozadi:
+            messages.info(request, f"{na_pozadi} faktur(a) se vytěží pomocí AI na pozadí – do pár minut budou v seznamu.")
+        if len(doklady) == 1:
+            messages.success(request, "Nahráno a vytěženo.")
+            return redirect("ingest:doklad", doklady[0].pk)
+        if doklady:
+            messages.success(request, f"Nahráno a vytěženo: {len(doklady)} dokladů.")
+        return redirect("ingest:seznam")
+    return render(request, "ingest/nahrat.html", {"limit_mb": settings.INGEST_MAX_PRILOHA // 1024 // 1024})
 
 
 def _flexi_pripraveno(d):
