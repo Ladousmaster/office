@@ -1,10 +1,11 @@
+import re
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 
 from .cesko import ico_normalizuj, ico_platne, iban_platny, ucet_platny
-from .models import CiselnaRada, FakturacniUdaje, Faktura, Odberatel, Polozka
+from .models import SablonaFaktury, CiselnaRada, FakturacniUdaje, Faktura, Odberatel, Polozka
 
 DATUM = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
@@ -12,7 +13,7 @@ DATUM = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 class FakturaForm(forms.ModelForm):
     class Meta:
         model = Faktura
-        fields = ["odberatel", "rada", "datum_vystaveni", "duzp", "datum_splatnosti", "forma_uhrady",
+        fields = ["odberatel", "rada", "cislo", "datum_vystaveni", "duzp", "datum_splatnosti", "forma_uhrady",
                   "variabilni_symbol", "konstantni_symbol", "zakazka", "prenesena_dph", "uvodni_text", "poznamka"]
         widgets = {"datum_vystaveni": DATUM, "duzp": DATUM, "datum_splatnosti": DATUM,
                    "uvodni_text": forms.Textarea(attrs={"rows": 2}), "poznamka": forms.Textarea(attrs={"rows": 2})}
@@ -21,6 +22,9 @@ class FakturaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["odberatel"].queryset = Odberatel.objects.filter(firma=firma, aktivni=True)
         self.fields["rada"].queryset = CiselnaRada.objects.filter(firma=firma)
+        self.fields["cislo"].label = "Číslo faktury"
+        self.fields["cislo"].help_text = "Prázdné = přidělí se z číselné řady při vystavení."
+        self.firma = firma
         if not platce:
             del self.fields["prenesena_dph"]
             del self.fields["duzp"]
@@ -33,6 +37,16 @@ class FakturaForm(forms.ModelForm):
         if vs and not vs.isdigit():
             self.add_error("variabilni_symbol", "Variabilní symbol smí obsahovat jen číslice.")
         return d
+
+    def clean_cislo(self):
+        c = (self.cleaned_data.get("cislo") or "").strip()
+        if not c and self.instance.pk and self.instance.stav != Faktura.Stav.KONCEPT:
+            raise ValidationError("Vystavená faktura musí mít číslo.")
+        if c and not re.fullmatch(r"[A-Za-z0-9/_.-]{1,30}", c):
+            raise ValidationError("Číslo smí obsahovat jen písmena, číslice a znaky / - _ .")
+        if c and Faktura.objects.filter(firma=self.firma, cislo=c).exclude(pk=self.instance.pk).exists():
+            raise ValidationError(f"Číslo {c} už má jiná faktura.")
+        return c
 
 
 class PolozkaForm(forms.ModelForm):
@@ -110,6 +124,11 @@ class FakturacniUdajeForm(forms.ModelForm):
 
 
 class CiselnaRadaForm(forms.ModelForm):
+    pristi_cislo = forms.IntegerField(
+        label="Příští číslo (letos)", required=False, min_value=1,
+        help_text="Pořadové číslo příští vystavené faktury v tomto roce (např. 39 → 2026039). "
+                  "Prázdné = beze změny.")
+
     class Meta:
         model = CiselnaRada
         fields = ["nazev", "maska", "vychozi"]
@@ -145,3 +164,28 @@ class OdeslatForm(forms.Form):
 
 class UhrazenoForm(forms.Form):
     uhrazeno = forms.DateField(label="Uhrazeno dne", widget=DATUM)
+
+
+class SablonaForm(forms.ModelForm):
+    class Meta:
+        model = SablonaFaktury
+        fields = ["nazev", "odberatel", "rada", "forma_uhrady", "splatnost_dni", "konstantni_symbol",
+                  "zakazka", "uvodni_text", "poznamka", "prenesena_dph", "perioda", "dalsi_vystaveni", "aktivni"]
+        widgets = {"dalsi_vystaveni": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "uvodni_text": forms.Textarea(attrs={"rows": 2}), "poznamka": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *a, firma, **kw):
+        super().__init__(*a, **kw)
+        from .models import CiselnaRada, Odberatel
+        self.fields["odberatel"].queryset = Odberatel.objects.filter(firma=firma, aktivni=True)
+        self.fields["rada"].queryset = CiselnaRada.objects.filter(firma=firma)
+        self.fields["rada"].empty_label = "výchozí řada"
+        self.fields["perioda"].help_text = "Automatické vystavování připravujeme – zatím jen pro přehled."
+        self.firma = firma
+
+    def clean_nazev(self):
+        n = self.cleaned_data["nazev"].strip()
+        dupl = SablonaFaktury.objects.filter(firma=self.firma, nazev=n).exclude(pk=self.instance.pk)
+        if dupl.exists():
+            raise forms.ValidationError("Šablona s tímto názvem už existuje.")
+        return n

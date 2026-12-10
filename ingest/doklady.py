@@ -39,17 +39,24 @@ def _rozpis_do_poli(rozpis):
     return p, nezname
 
 
-def _vychozi_typ(firma, ico):
+def _vychozi_typ(firma, ico, druh="faktura"):
+    """Typ dokladu pro ABRU: musí odpovídat druhu (faktura / záloha / …); u faktur si pamatuje volbu u dodavatele."""
+    typy = TypDokladu.objects.filter(firma=firma, aktivni=True, druh=druh)
     if ico:
-        posledni = (PrijatyDoklad.objects.filter(firma=firma, dodavatel_ico=ico, typ_dokladu__isnull=False)
+        posledni = (PrijatyDoklad.objects.filter(firma=firma, dodavatel_ico=ico, typ_dokladu__in=typy)
                     .exclude(stav=PrijatyDoklad.Stav.ZAMITNUTO).order_by("-vytvoreno").first())
         if posledni:
             return posledni.typ_dokladu
-    return TypDokladu.objects.filter(firma=firma, aktivni=True, vychozi=True).first()
+    return typy.order_by("-vychozi", "kod").first()
 
 
 def _doplnit_z_ares(d):
     if d.dodavatel_ico and not d.dodavatel_nazev:
+        from flexi.models import FlexiAdresa
+        a = FlexiAdresa.objects.filter(firma=d.firma, ico=d.dodavatel_ico).first()
+        if a:
+            d.dodavatel_nazev, d.dodavatel_dic = a.nazev[:255], d.dodavatel_dic or a.dic[:14]
+            return
         try:
             from faktury.ares import nacti
             a = nacti(d.dodavatel_ico)
@@ -87,6 +94,14 @@ def prepocitej_kontroly(d: PrijatyDoklad, ulozit=True):
         k.append({"uroven": "varovani", "text": "Stejný soubor PDF už dříve přišel."})
     if not d.typ_dokladu_id:
         k.append({"uroven": "chyba", "text": "Vyberte typ dokladu pro ABRU."})
+    elif d.typ_dokladu.druh != d.druh_isdoc:
+        k.append({"uroven": "chyba", "text": f"Typ {d.typ_dokladu.kod} ({d.typ_dokladu.get_druh_display()}) neodpovídá "
+                                             f"dokladu ({d.typ_isdoc or 'faktura'})."})
+    try:
+        from flexi.adresar import kontrola_dodavatele
+        k += kontrola_dodavatele(d.firma, d.dodavatel_ico, d.cislo_uctu, d.iban)[0]
+    except Exception as e:  # kontrola je bonus, nesmí shodit vytěžení
+        log.warning("Kontrola proti adresáři ABRY: %s", e)
     d.kontroly = k
     if ulozit:
         d.save(update_fields=["kontroly", "zmeneno"])
@@ -148,7 +163,7 @@ def vytez_zpravu(z: PrijataZprava, znovu=False, llm=True) -> list[PrijatyDoklad]
             prvni = (d.polozky[0].get("popis") or "")[:200]
             d.popis = prvni + (f" (+{len(d.polozky) - 1} pol.)" if len(d.polozky) > 1 else "")
         _doplnit_z_ares(d)
-        d.typ_dokladu = _vychozi_typ(z.firma, d.dodavatel_ico)
+        d.typ_dokladu = _vychozi_typ(z.firma, d.dodavatel_ico, d.druh_isdoc)
         d.save()
         prepocitej_kontroly(d)
         doklady.append(d)

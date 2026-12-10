@@ -11,11 +11,15 @@ class Command(BaseCommand):
     def handle(self, *a, **o):
         for firma in Firma.objects.filter(aktivni=True).exclude(flexi_kod=""):
             try:
-                typy = FlexiClient(firma.flexi_kod).evidence("typ-faktury-prijate", detail="custom:kod,nazev", limit=0)
+                typy = FlexiClient(firma.flexi_kod).evidence("typ-faktury-prijate", detail="custom:kod,nazev,typDoklK", limit=0)
             except FlexiError as e:
                 raise CommandError(f"{firma}: {e}")
             for t in typy:
                 kod = (t.get("kod") or "").removeprefix("code:")
                 if kod:
-                    TypDokladu.objects.update_or_create(firma=firma, kod=kod, defaults={"nazev": t.get("nazev", kod)[:100]})
+                    druh = str(t.get("typDoklK") or "").removeprefix("typDokladu.")
+                    if druh not in TypDokladu.Druh.values:
+                        druh = TypDokladu.Druh.FAKTURA
+                    TypDokladu.objects.update_or_create(firma=firma, kod=kod,
+                                                        defaults={"nazev": t.get("nazev", kod)[:100], "druh": druh})
             self.stdout.write(f"{firma}: {len(typy)} typů – výchozí nastavte v adminu (Typy přijatých faktur).")

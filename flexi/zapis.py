@@ -3,7 +3,8 @@ Zápis schválené přijaté faktury do ABRA Flexi (evidence faktura-prijata, be
 Číslo dokladu přidělí Flexi podle číselné řady typu dokladu. PDF se přiloží jako příloha.
 
 Zatím NEzapisuje automaticky (vrátí ZapisChyba a nechá na ručním zápisu):
-  cizí měnu, přenesenou daňovou povinnost, doklady k zálohám a dobropisy, faktury s odečtenou zálohou.
+  cizí měnu, přenesenou daňovou povinnost, daňové doklady k zálohám a dobropisy, faktury s odečtenou zálohou.
+Zálohovou fakturu zapisuje do typu s druhem zalohFaktura (např. ZÁLOHA).
 """
 import logging
 from decimal import Decimal
@@ -30,8 +31,10 @@ def _kontrola_pred_zapisem(d):
         raise ZapisChyba("Faktura v cizí měně – zapište ručně.")
     if d.prenesena:
         raise ZapisChyba("Přenesená daňová povinnost – zapište ručně.")
-    if d.typ_isdoc and d.typ_isdoc != "faktura":
+    if d.druh_isdoc not in ("faktura", "zalohFaktura"):
         raise ZapisChyba(f"{d.typ_isdoc} – zapište ručně (párování se zálohou).")
+    if d.typ_dokladu.druh != d.druh_isdoc:
+        raise ZapisChyba(f"Typ {d.typ_dokladu.kod} neodpovídá dokladu ({d.typ_isdoc or 'faktura'}).")
     if d.zalohy:
         raise ZapisChyba("Faktura s odečtenou zálohou – zapište ručně.")
     if not (d.dodavatel_ico and d.cislo_dokladu and d.datum_vystaveni and d.k_uhrade is not None):

@@ -73,10 +73,28 @@ class Priloha(models.Model):
         return self.nazev
 
 
+def druh_z_isdoc(typ: str) -> str:
+    t = (typ or "").lower()
+    if "záloze" in t and "opravný" not in t:
+        return "zdd"
+    if "zálohová" in t:
+        return "zalohFaktura"
+    if "opravný" in t or "dobropis" in t or "vrubopis" in t:
+        return "dobropis"
+    return "faktura"
+
+
 class TypDokladu(FiremniModel):
     """Typ přijaté faktury v ABRA Flexi (typ-faktury-prijate), např. FAP – faktura přijatá, FAPS – služby."""
+    class Druh(models.TextChoices):
+        FAKTURA = "faktura", "faktura"
+        ZALOHA = "zalohFaktura", "zálohová faktura"
+        ZDD = "zdd", "daňový doklad k záloze"
+        DOBROPIS = "dobropis", "opravný doklad"
+
     kod = models.CharField("kód ve Flexi", max_length=20)
     nazev = models.CharField("název", max_length=100)
+    druh = models.CharField("druh dokladu", max_length=20, choices=Druh.choices, default=Druh.FAKTURA)
     vychozi = models.BooleanField("výchozí", default=False)
     aktivni = models.BooleanField("aktivní", default=True)
 
@@ -157,6 +175,11 @@ class PrijatyDoklad(FiremniModel):
 
     def __str__(self):
         return f"{self.dodavatel_nazev or self.dodavatel_ico or '?'} {self.cislo_dokladu}"
+
+    @property
+    def druh_isdoc(self) -> str:
+        """Druh dokladu podle vytěženého ISDOC (prázdné = běžná faktura)."""
+        return druh_z_isdoc(self.typ_isdoc)
 
     @property
     def upravitelny(self):

@@ -41,8 +41,6 @@ class Firma(models.Model):
     aktivni = models.BooleanField("aktivní", default=True)
     vytvoreno = models.DateTimeField(auto_now_add=True)
 
-    vytvoreno = models.DateTimeField(auto_now_add=True)
-
     class Meta:
         verbose_name = "firma"
         verbose_name_plural = "firmy"

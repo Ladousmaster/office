@@ -56,7 +56,7 @@ from .models import PrijatyDoklad, TypDokladu  # noqa: E402
 
 @admin.register(TypDokladu)
 class TypDokladuAdmin(admin.ModelAdmin):
-    list_display = ("kod", "nazev", "firma", "vychozi", "aktivni")
+    list_display = ("kod", "nazev", "druh", "firma", "vychozi", "aktivni")
     list_filter = ("firma", "aktivni")
 
 

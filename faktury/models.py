@@ -69,6 +69,8 @@ class Odberatel(FiremniModel):
                                                      help_text="Prázdné = výchozí splatnost firmy.")
     poznamka = models.TextField("poznámka", blank=True)
     aktivni = models.BooleanField("aktivní", default=True)
+    flexi_kod = models.CharField("kód v adresáři ABRY", max_length=30, blank=True, db_index=True,
+                                 help_text="Vyplní synchronizace s ABRA Flexi.")
 
     class Meta:
         verbose_name = "odběratel"
@@ -178,7 +180,13 @@ class Faktura(FiremniModel):
 
     @property
     def upravitelna(self) -> bool:
+        """Koncept – lze vystavit i smazat."""
         return self.stav == self.Stav.KONCEPT
+
+    @property
+    def lze_upravit(self) -> bool:
+        """Úprava obsahu: koncept, a v režimu bez ABRY i vystavená/odeslaná (PDF se přegeneruje)."""
+        return self.stav in (self.Stav.KONCEPT, self.Stav.VYSTAVENA, self.Stav.ODESLANA)
 
     @property
     def po_splatnosti(self) -> bool:
@@ -231,3 +239,51 @@ class Polozka(models.Model):
     @property
     def zaklad(self) -> Decimal:
         return zaokrouhli((self.mnozstvi or 0) * (self.cena_mj or 0))
+
+
+class SablonaFaktury(FiremniModel):
+    """
+    Šablona pro opakované faktury: odběratel, položky, texty. V textech a popisech položek lze použít
+    {mesic} {rok} {minuly_mesic} {minuly_rok} {ctvrtleti} – dosadí se podle data vystavení nové faktury.
+    Perioda + další vystavení jsou připravené pro periodické faktury.
+    """
+
+    class Perioda(models.TextChoices):
+        ZADNA = "", "jen ručně"
+        MESIC = "mesic", "měsíčně"
+        CTVRTLETI = "ctvrtleti", "čtvrtletně"
+        ROK = "rok", "ročně"
+
+    nazev = models.CharField("název šablony", max_length=100)
+    odberatel = models.ForeignKey(Odberatel, on_delete=models.PROTECT, related_name="sablony")
+    rada = models.ForeignKey(CiselnaRada, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="číselná řada")
+    forma_uhrady = models.CharField("forma úhrady", max_length=10, choices=Faktura.Uhrada.choices,
+                                    default=Faktura.Uhrada.PREVOD)
+    splatnost_dni = models.PositiveSmallIntegerField("splatnost (dny)", null=True, blank=True,
+                                                     help_text="Prázdné = podle odběratele / firmy.")
+    konstantni_symbol = models.CharField("konstantní symbol", max_length=4, blank=True)
+    prenesena_dph = models.BooleanField("přenesená daňová povinnost (§ 92a)", default=False)
+    zakazka = models.CharField("zakázka / objednávka", max_length=100, blank=True)
+    uvodni_text = models.TextField("úvodní text", blank=True)
+    poznamka = models.TextField("poznámka na faktuře", blank=True)
+    polozky = models.JSONField("položky", default=list)
+    perioda = models.CharField("opakování", max_length=10, choices=Perioda.choices, default="", blank=True)
+    dalsi_vystaveni = models.DateField("další vystavení", null=True, blank=True)
+    aktivni = models.BooleanField("aktivní", default=True)
+    naposledy_pouzito = models.DateTimeField(null=True, blank=True)
+    vytvoril = models.ForeignKey("core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    zmeneno = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "šablona faktury"
+        verbose_name_plural = "šablony faktur"
+        ordering = ["nazev"]
+        constraints = [models.UniqueConstraint(fields=["firma", "nazev"], name="uniq_sablona_nazev")]
+
+    def __str__(self):
+        return self.nazev
+
+    @property
+    def celkem_bez_dph(self):
+        return sum(Decimal(p.get("mnozstvi") or 0) * Decimal(p.get("cena_mj") or 0) for p in self.polozky)

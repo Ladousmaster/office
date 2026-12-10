@@ -104,7 +104,9 @@ def zkontroluj(d: dict, ico_firmy: str = "", duplicita: str = "", dnes: date | N
         var("Chybí bankovní účet dodavatele.")
 
     typ = d.get("typ") or ""
-    if typ and typ != "faktura":
+    if "zálohová" in typ:
+        var("Zálohová faktura – nedaňový doklad, DPH z ní nárokovat nelze (až z daňového dokladu k platbě).")
+    elif typ and typ != "faktura":
         var(f"Typ dokladu: {typ} – v ABRĚ se páruje se zálohou/fakturou, zápis zatím ručně.")
     if d.get("mena", "CZK") != "CZK":
         var(f"Faktura je v měně {d['mena']} – zápis do ABRY v cizí měně zatím ručně.")

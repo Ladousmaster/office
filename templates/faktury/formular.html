@@ -1,15 +1,37 @@
 {% extends "base.html" %}
 {% load static office %}
-{% block head_title %}{% if nova %}Nová faktura{% else %}Úprava konceptu{% endif %}{% endblock %}
+{% block head_title %}{% if nova %}Nová faktura{% elif f.cislo and f.stav != 'koncept' %}Úprava faktury {{ f.cislo }}{% else %}Úprava konceptu{% endif %}{% endblock %}
 {% block content %}
 <div class="zahlavi">
   <div><div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a></div>
-    <h1>{% if nova %}Nová faktura{% else %}Úprava konceptu{% endif %}</h1></div>
+    <h1>{% if nova %}Nová faktura{% elif f.cislo and f.stav != 'koncept' %}Úprava faktury {{ f.cislo }}{% else %}Úprava konceptu{% endif %}</h1></div>
 </div>
+
+{% if nova and sablony %}
+<div class="karta sablony-volba">
+  <strong>Ze šablony:</strong>
+  {% for s in sablony %}<form method="post" action="{% url 'faktury:sablona_faktura' s.pk %}">{% csrf_token %}<button class="tl tl-male" title="{{ s.odberatel.nazev }}">{{ s.nazev }}</button></form>{% endfor %}
+  <a class="napoveda" href="{% url 'faktury:sablony' %}">spravovat šablony</a>
+</div>
+{% endif %}
+
+{% if f and f.stav == 'odeslana' %}<ul class="zpravy"><li class="warning">Faktura už byla odeslána {{ f.odeslano|date:"j. n. Y" }} na {{ f.odeslano_komu }}. Po uložení se PDF přegeneruje – opravenou verzi pošlete zákazníkovi znovu.</li></ul>
+{% elif f and f.stav == 'vystavena' %}<ul class="zpravy"><li class="info">Faktura je vystavená. Po uložení se PDF přegeneruje se stejným číslem.</li></ul>{% endif %}
 
 <form method="post" id="faktura" data-platce="{{ platce|yesno:'1,0' }}">
   {% csrf_token %}
-  {% if form.non_field_errors %}<ul class="zpravy">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if form.errors or formset.total_error_count %}
+  <ul class="zpravy">
+    <li class="error"><strong>Koncept se neuložil – opravte prosím:</strong>
+      <ul style="margin:6px 0 0 18px">
+        {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}
+        {% for f in form %}{% for e in f.errors %}<li>{{ f.label }}: {{ e }}</li>{% endfor %}{% endfor %}
+        {% for e in formset.non_form_errors %}<li>Položky: {{ e }}</li>{% endfor %}
+        {% for p in formset %}{% for f in p %}{% for e in f.errors %}<li>Položka {{ forloop.parentloop.parentloop.counter }} – {{ f.label }}: {{ e }}</li>{% endfor %}{% endfor %}{% for e in p.non_field_errors %}<li>Položka {{ forloop.parentloop.counter }}: {{ e }}</li>{% endfor %}{% endfor %}
+      </ul>
+    </li>
+  </ul>
+  {% endif %}
 
   <div class="karta">
     <div class="formular">
@@ -20,6 +42,7 @@
       {% include "_pole.html" with f=form.datum_splatnosti tr="s3" %}
       {% include "_pole.html" with f=form.forma_uhrady tr="s3" %}
       {% include "_pole.html" with f=form.rada tr="s3" %}
+      {% include "_pole.html" with f=form.cislo tr="s3" %}
       {% include "_pole.html" with f=form.variabilni_symbol tr="s3" %}
       {% include "_pole.html" with f=form.konstantni_symbol tr="s3" %}
       {% include "_pole.html" with f=form.zakazka tr="s3" %}
@@ -37,8 +60,8 @@
       {% for p in formset %}
         <tr class="polozka">
           <td>{{ p.id }}{{ p.popis }}{% for e in p.popis.errors %}<div class="chyba">{{ e }}</div>{% endfor %}</td>
-          <td>{{ p.mnozstvi }}</td>
-          <td>{{ p.mj }}</td>
+          <td>{{ p.mnozstvi }}{% for e in p.mnozstvi.errors %}<div class="chyba">{{ e }}</div>{% endfor %}</td>
+          <td>{{ p.mj }}{% for e in p.mj.errors %}<div class="chyba">{{ e }}</div>{% endfor %}</td>
           <td>{{ p.cena_mj }}{% for e in p.cena_mj.errors %}<div class="chyba">{{ e }}</div>{% endfor %}</td>
           {% if platce %}<td>{{ p.sazba_dph }}</td>{% else %}<td hidden>{{ p.sazba_dph }}</td>{% endif %}
           <td class="c zaklad">0,00</td>
@@ -72,9 +95,9 @@
   </div>
 
   <div class="akce" style="margin-top:16px">
-    <button class="tl tl-hlavni" type="submit">Uložit koncept</button>
+    <button class="tl tl-hlavni" type="submit">{% if f and f.stav != 'koncept' %}Uložit a přegenerovat PDF{% else %}Uložit koncept{% endif %}</button>
     <a class="tl" href="{% if f %}{% url 'faktury:detail' f.pk %}{% else %}{% url 'faktury:seznam' %}{% endif %}">Zrušit</a>
-    <span class="napoveda" style="color:var(--muted-2);font-size:13px">Číslo se přidělí až při vystavení.</span>
+    {% if not f or f.stav == 'koncept' %}<span class="napoveda" style="color:var(--muted-2);font-size:13px">Po uložení najdete u konceptu tlačítko <strong>Vystavit</strong> – teprve tím dostane faktura číslo a PDF.</span>{% endif %}
   </div>
 </form>
 {% endblock %}

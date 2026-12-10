@@ -45,6 +45,7 @@
     <div class="formular">
       {% include "_pole.html" with f=rform.nazev tr="s6" %}
       {% include "_pole.html" with f=rform.maska tr="s6" %}
+      {% include "_pole.html" with f=rform.pristi_cislo tr="s6" %}
     </div>
     {% if ukazka %}<p class="napoveda" style="font-size:13px;color:var(--muted-2)">Příští faktura dostane číslo <strong>{{ ukazka }}</strong>.</p>{% endif %}
     <input type="hidden" name="r-vychozi" value="on">

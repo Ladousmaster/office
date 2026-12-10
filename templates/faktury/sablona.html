@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Šablona {{ s.nazev }}{% endblock %}
+{% block obsah_trida %}obsah-uzky{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K2 · <a href="{% url 'faktury:sablony' %}">šablony faktur</a></div><h1>{{ s.nazev }}</h1></div>
+  <div class="akce"><form method="post" action="{% url 'faktury:sablona_faktura' s.pk %}">{% csrf_token %}<button class="tl tl-hlavni">Vytvořit fakturu</button></form></div>
+</div>
+<form method="post" class="karta">
+  {% csrf_token %}
+  <div class="formular">
+    {% include "_pole.html" with f=form.nazev tr="s12" %}
+    {% include "_pole.html" with f=form.odberatel tr="s8" %}
+    {% include "_pole.html" with f=form.rada tr="s4" %}
+    {% include "_pole.html" with f=form.forma_uhrady tr="s4" %}
+    {% include "_pole.html" with f=form.splatnost_dni tr="s4" %}
+    {% include "_pole.html" with f=form.konstantni_symbol tr="s4" %}
+    {% include "_pole.html" with f=form.zakazka tr="s12" %}
+    {% include "_pole.html" with f=form.uvodni_text tr="s12" %}
+    {% include "_pole.html" with f=form.poznamka tr="s12" %}
+    {% include "_pole.html" with f=form.prenesena_dph tr="s12" %}
+    {% include "_pole.html" with f=form.perioda tr="s6" %}
+    {% include "_pole.html" with f=form.dalsi_vystaveni tr="s6" %}
+    {% include "_pole.html" with f=form.aktivni tr="s12" %}
+  </div>
+  <p class="napoveda">Proměnné: <code>{{ promenne }}</code> – dnes by se dosadilo: {{ ukazka.mesic }} {{ ukazka.rok }}, minulý měsíc {{ ukazka.minuly_mesic }} {{ ukazka.minuly_rok }}, {{ ukazka.ctvrtleti }}.</p>
+  <div class="akce"><button class="tl tl-hlavni" type="submit">Uložit šablonu</button><a class="tl" href="{% url 'faktury:sablony' %}">Zpět</a></div>
+</form>
+
+<div class="karta">
+  <h2 style="margin-top:0">Položky</h2>
+  <div class="tabulka-obal"><table class="tabulka">
+    <thead><tr><th>Popis</th><th class="c">Množství</th><th>MJ</th><th class="c">Cena/MJ</th><th class="c">DPH</th></tr></thead>
+    <tbody>{% for p in s.polozky %}<tr><td>{{ p.popis|linebreaksbr }}</td><td class="c">{{ p.mnozstvi|mnozstvi }}</td><td>{{ p.mj }}</td><td class="c">{{ p.cena_mj|kc }}</td><td class="c">{{ p.sazba_dph|mnozstvi }} %</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="napoveda">Položky změníte tak, že vytvoříte fakturu ze šablony, upravíte ji a na detailu faktury dáte <em>Uložit jako šablonu</em> se stejným názvem.</p>
+</div>
+
+<form method="post" action="{% url 'faktury:sablona_smazat' s.pk %}" onsubmit="return confirm('Smazat šablonu {{ s.nazev|escapejs }}? Vystavené faktury zůstanou.')">{% csrf_token %}<button class="tl tl-male tl-nebezpecne">Smazat šablonu</button></form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Šablony faktur{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a></div><h1>Šablony faktur</h1></div>
+</div>
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Šablona</th><th>Odběratel</th><th class="c">Položek</th><th class="c">Bez DPH</th><th>Opakování</th><th>Naposledy</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sablony %}
+      <tr {% if not s.aktivni %}style="opacity:.55"{% endif %}>
+        <td>{% if nav_zapis %}<a href="{% url 'faktury:sablona' s.pk %}"><strong>{{ s.nazev }}</strong></a>{% else %}<strong>{{ s.nazev }}</strong>{% endif %}</td>
+        <td>{{ s.odberatel.nazev }}</td>
+        <td class="c">{{ s.polozky|length }}</td>
+        <td class="c">{{ s.celkem_bez_dph|kc }}</td>
+        <td>{{ s.get_perioda_display }}{% if s.dalsi_vystaveni %}<div class="napoveda">další {{ s.dalsi_vystaveni|date:"j. n. Y" }}</div>{% endif %}</td>
+        <td>{{ s.naposledy_pouzito|date:"j. n. Y"|default:"—" }}</td>
+        <td>{% if nav_zapis and s.aktivni %}<form method="post" action="{% url 'faktury:sablona_faktura' s.pk %}">{% csrf_token %}<button class="tl tl-male tl-hlavni">Vytvořit fakturu</button></form>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="prazdne">Zatím žádné šablony. Otevřete fakturu a dejte <em>Uložit jako šablonu</em>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="napoveda" style="margin-top:12px">V textech a popisech položek můžete použít <code>{{ promenne }}</code> – dosadí se podle data vystavení nové faktury (např. „Servis – <code>{minuly_mesic} {minuly_rok}</code>“).</p>
+{% endblock %}

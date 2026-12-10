@@ -1,9 +1,11 @@
 from datetime import date
+from urllib.parse import urlsplit
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect, render
+from django.urls import Resolver404, resolve
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .middleware import nastav_aktivni_firmu
@@ -59,4 +61,11 @@ def prepni_firmu(request):
     if not url_has_allowed_host_and_scheme(dalsi, allowed_hosts={request.get_host()},
                                            require_https=request.is_secure()):
         dalsi = "/"
+    # Detail faktury/dokladu patří předchozí firmě → vrátit se na seznam modulu, ne na konkrétní záznam.
+    try:
+        ns = resolve(urlsplit(dalsi).path).namespace
+    except Resolver404:
+        ns = ""
+    if ns in ("faktury", "ingest"):
+        return redirect(f"{ns}:seznam")
     return redirect(dalsi)

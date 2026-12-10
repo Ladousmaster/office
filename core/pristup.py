@@ -28,7 +28,8 @@ def modul_vyzadovan(kod: str, zapis: bool = False):
                 messages.warning(request, "Nejdřív vyberte firmu.")
                 return redirect("prehled")
             if not request.firma.ma_modul(kod):
-                raise PermissionDenied(f"Firma nemá aktivní modul {kod}.")
+                messages.info(request, f"Firma {request.firma} tento modul nemá.")
+                return redirect("prehled")
             if zapis and not muze_zapisovat(request):
                 raise PermissionDenied("Na tuto akci nemáte oprávnění (jen čtení).")
             return view(request, *args, **kwargs)

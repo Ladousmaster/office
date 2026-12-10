@@ -23,3 +23,12 @@ class FakturaAdmin(admin.ModelAdmin):
 admin.site.register(Odberatel)
 admin.site.register(CiselnaRada)
 admin.site.register(FakturacniUdaje)
+
+
+from .models import SablonaFaktury  # noqa: E402
+
+
+@admin.register(SablonaFaktury)
+class SablonaFakturyAdmin(admin.ModelAdmin):
+    list_display = ("nazev", "odberatel", "perioda", "dalsi_vystaveni", "aktivni", "firma")
+    list_filter = ("firma", "perioda", "aktivni")

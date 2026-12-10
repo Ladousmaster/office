@@ -1,6 +1,7 @@
 """Operace nad fakturami: vystavení (číslování), PDF, odeslání, kopie."""
 import re
 from datetime import timedelta
+from email.utils import formataddr
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -76,12 +77,18 @@ def vystavit(faktura_id: int) -> Faktura:
     except IntegrityError:
         pass  # souběžně ho založil někdo jiný
     pocitadlo = CiselnaRadaRok.objects.select_for_update().get(rada=f.rada, rok=rok)
-    pocitadlo.posledni += 1
-    pocitadlo.save(update_fields=["posledni"])
-
-    f.cislo = f.rada.formatuj(rok, pocitadlo.posledni)
+    if f.cislo:
+        # ruční číslo z konceptu; když je to přesně další číslo řady, řadu posunout
+        if f.cislo == f.rada.formatuj(rok, pocitadlo.posledni + 1):
+            pocitadlo.posledni += 1
+            pocitadlo.save(update_fields=["posledni"])
+    else:
+        pocitadlo.posledni += 1
+        pocitadlo.save(update_fields=["posledni"])
+        f.cislo = f.rada.formatuj(rok, pocitadlo.posledni)
     if Faktura.objects.filter(firma=f.firma, cislo=f.cislo).exclude(pk=f.pk).exists():
-        raise ChybaFaktury(f"Číslo {f.cislo} už existuje – zkontrolujte formát číselné řady.")
+        raise ChybaFaktury(f"Číslo {f.cislo} už existuje – v Nastavení upravte příští číslo řady, "
+                           "nebo zadejte číslo ručně u konceptu.")
     if not f.variabilni_symbol:
         f.variabilni_symbol = _vs_z_cisla(f.cislo)
     f.dodavatel_udaje = udaje.snapshot()
@@ -101,7 +108,7 @@ def odeslat(f: Faktura, komu: list[str], predmet: str, text: str, kopie_sobe: bo
         raise ChybaFaktury("Odeslat lze jen vystavenou fakturu.")
     udaje = f.firma.fakturacni_udaje
     zprava = EmailMessage(
-        subject=predmet, body=text, from_email=settings.DEFAULT_FROM_EMAIL, to=komu,
+        subject=predmet, body=text, from_email=formataddr((udaje.nazev, settings.DEFAULT_FROM_EMAIL)), to=komu,
         bcc=[udaje.email] if kopie_sobe and udaje.email else None,
         reply_to=[udaje.email] if udaje.email else None,
     )
@@ -129,6 +136,28 @@ def vychozi_email(f: Faktura) -> tuple[str, str]:
 
 
 @transaction.atomic
+def pregeneruj(f: Faktura):
+    """Po úpravě vystavené faktury: aktualizovat údaje odběratele a znovu vytvořit PDF (číslo zůstává)."""
+    if f.stav == Faktura.Stav.KONCEPT:
+        return
+    if not f.variabilni_symbol:
+        f.variabilni_symbol = _vs_z_cisla(f.cislo)
+    f.odberatel_udaje = f.odberatel.snapshot()
+    f.save(update_fields=["variabilni_symbol", "odberatel_udaje"])
+    f.prepocitej()
+    if f.pdf:
+        f.pdf.delete(save=False)
+    f.pdf.save(f"{f.cislo}.pdf", ContentFile(pdf.generuj(data_pro_pdf(f))), save=True)
+
+
+def nastav_pristi_cislo(rada, rok: int, pristi: int):
+    """Příští pořadové číslo řady v daném roce (navázání na dosavadní číslování)."""
+    with transaction.atomic():
+        p, _ = CiselnaRadaRok.objects.select_for_update().get_or_create(rada=rada, rok=rok)
+        p.posledni = pristi - 1
+        p.save(update_fields=["posledni"])
+
+
 def kopie(f: Faktura, user) -> Faktura:
     """Nový koncept se stejnými položkami a dnešními daty (např. pro opakované fakturace)."""
     dnes = timezone.localdate()

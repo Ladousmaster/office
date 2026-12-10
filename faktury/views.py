@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.contrib import messages
@@ -11,11 +12,12 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from core.pristup import modul_vyzadovan
 
-from . import ares, sluzby
+from . import ares, sablony, sluzby
 from .forms import (CiselnaRadaForm, FakturacniUdajeForm, FakturaForm, OdberatelForm, OdeslatForm,
                     PolozkaFormSet, UhrazenoForm)
 from .models import CiselnaRada, FakturacniUdaje, Faktura, Odberatel
 
+log = logging.getLogger(__name__)
 M = "faktury"
 
 
@@ -128,27 +130,41 @@ def nova(request):
             f = _uloz(request, form, formset)
             messages.success(request, "Koncept faktury uložen.")
             return redirect("faktury:detail", f.pk)
+        log.warning("Nová faktura neuložena: %s | %s | %s", form.errors.as_json(), formset.non_form_errors(), formset.errors)
     else:
         form = FakturaForm(instance=instance, initial=initial, firma=request.firma, platce=udaje.platce_dph)
         formset = PolozkaFormSet(instance=instance, prefix="pol")
+    from .models import SablonaFaktury
+    sablony_firmy = SablonaFaktury.objects.filter(firma=request.firma, aktivni=True).select_related("odberatel")
     return render(request, "faktury/formular.html", {"form": form, "formset": formset, "platce": udaje.platce_dph,
+                                                     "sablony": sablony_firmy,
                                                      "nova": True})
 
 
 @modul_vyzadovan(M, zapis=True)
 def upravit(request, pk):
     f = _faktura(request, pk)
-    if not f.upravitelna:
-        messages.error(request, "Vystavenou fakturu nelze měnit. Vytvořte kopii nebo opravný doklad.")
+    if not f.lze_upravit:
+        messages.error(request, "Uhrazenou ani stornovanou fakturu nelze měnit. Vytvořte kopii nebo opravný doklad.")
         return redirect("faktury:detail", f.pk)
     platce = f.platce()
     if request.method == "POST":
         form = FakturaForm(request.POST, instance=f, firma=request.firma, platce=platce)
         formset = PolozkaFormSet(request.POST, instance=f, prefix="pol")
         if form.is_valid() and formset.is_valid():
-            _uloz(request, form, formset)
-            messages.success(request, "Koncept uložen.")
+            with transaction.atomic():
+                f = _uloz(request, form, formset)
+                if f.stav != f.Stav.KONCEPT:
+                    sluzby.pregeneruj(f)
+            if f.stav == f.Stav.KONCEPT:
+                messages.success(request, "Koncept uložen.")
+            elif f.stav == f.Stav.ODESLANA:
+                messages.warning(request, f"Faktura {f.cislo} upravena a PDF přegenerováno. Zákazník má původní "
+                                          "verzi – pošlete mu opravenou znovu.")
+            else:
+                messages.success(request, f"Faktura {f.cislo} upravena, PDF přegenerováno.")
             return redirect("faktury:detail", f.pk)
+        log.warning("Koncept %s neuložen: %s | %s | %s", f.pk, form.errors.as_json(), formset.non_form_errors(), formset.errors)
     else:
         form = FakturaForm(instance=f, firma=request.firma, platce=platce)
         formset = PolozkaFormSet(instance=f, prefix="pol")
@@ -239,7 +255,84 @@ def kopie(request, pk):
     return redirect("faktury:upravit", nova.pk)
 
 
+# --- šablony --------------------------------------------------------------------------
+@require_POST
+@modul_vyzadovan(M, zapis=True)
+def sablona_ze_faktury(request, pk):
+    f = _faktura(request, pk)
+    nazev = (request.POST.get("nazev") or "").strip() or f.odberatel.nazev
+    s, nova = sablony.ze_faktury(f, nazev, request.user)
+    messages.success(request, f"Šablona „{s.nazev}“ {'vytvořena' if nova else 'přepsána podle této faktury'}.")
+    return redirect("faktury:sablona", s.pk)
+
+
+@modul_vyzadovan(M)
+def sablony_seznam(request):
+    from .models import SablonaFaktury
+    qs = SablonaFaktury.objects.filter(firma=request.firma).select_related("odberatel")
+    return render(request, "faktury/sablony.html", {"sablony": qs, "promenne": sablony.PROMENNE})
+
+
+@modul_vyzadovan(M, zapis=True)
+def sablona(request, pk):
+    from .forms import SablonaForm
+    from .models import SablonaFaktury
+    s = get_object_or_404(SablonaFaktury, pk=pk, firma=request.firma)
+    form = SablonaForm(request.POST or None, instance=s, firma=request.firma)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Šablona uložena.")
+        return redirect("faktury:sablony")
+    ukazka = {k: v for k, v in sablony.promenne(timezone.localdate()).items()}
+    return render(request, "faktury/sablona.html", {"s": s, "form": form, "promenne": sablony.PROMENNE, "ukazka": ukazka})
+
+
+@require_POST
+@modul_vyzadovan(M, zapis=True)
+def sablona_faktura(request, pk):
+    from .models import SablonaFaktury
+    s = get_object_or_404(SablonaFaktury, pk=pk, firma=request.firma)
+    if _udaje(request.firma) is None:
+        messages.info(request, "Nejdřív vyplňte fakturační údaje firmy.")
+        return redirect("faktury:nastaveni")
+    f = sablony.nova_faktura(s, request.user)
+    messages.success(request, f"Koncept vytvořen ze šablony „{s.nazev}“ – zkontrolujte a vystavte.")
+    return redirect("faktury:upravit", f.pk)
+
+
+@require_POST
+@modul_vyzadovan(M, zapis=True)
+def sablona_smazat(request, pk):
+    from .models import SablonaFaktury
+    s = get_object_or_404(SablonaFaktury, pk=pk, firma=request.firma)
+    s.delete()
+    messages.info(request, f"Šablona „{s.nazev}“ smazána.")
+    return redirect("faktury:sablony")
+
+
 # --- odběratelé ----------------------------------------------------------------------
+@modul_vyzadovan(M, zapis=True)
+def odberatele_abra(request):
+    """Načte adresář z ABRA Flexi (odběratelé + kopie pro kontrolu přijatých faktur)."""
+    if request.method != "POST":
+        return redirect("faktury:odberatele")
+    if not request.firma.flexi_kod:
+        messages.error(request, "Firma nemá nastavený kód ABRA Flexi.")
+        return redirect("faktury:odberatele")
+    from flexi.adresar import synchronizuj
+    from flexi.client import FlexiError
+    try:
+        s = synchronizuj(request.firma)
+    except FlexiError as e:
+        messages.error(request, f"Načtení z ABRY se nepovedlo: {e}")
+        return redirect("faktury:odberatele")
+    messages.success(request, f"Načteno z ABRY: {s['adres']} adres, {s['uctu']} účtů; odběratelé "
+                              f"{s['odberatelu_novych']} nových, {s['odberatelu_aktualizovanych']} aktualizováno.")
+    if s["preskoceno"]:
+        messages.warning(request, "Přeskočeno: " + "; ".join(s["preskoceno"][:5]))
+    return redirect("faktury:odberatele")
+
+
 @modul_vyzadovan(M)
 def odberatele(request):
     qs = Odberatel.objects.filter(firma=request.firma).annotate(obrat=Sum(
@@ -293,6 +386,15 @@ def nastaveni(request):
             r = rform.save(commit=False)
             r.firma = request.firma
             r.save()
+            pristi = rform.cleaned_data.get("pristi_cislo")
+            if pristi:
+                rok = timezone.localdate().year
+                cislo = r.formatuj(rok, pristi)
+                if Faktura.objects.filter(firma=request.firma, cislo=cislo).exists():
+                    messages.error(request, f"Číslo {cislo} už má vystavená faktura – příští číslo nezměněno.")
+                    return redirect("faktury:nastaveni")
+                sluzby.nastav_pristi_cislo(r, rok, pristi)
+                messages.info(request, f"Příští faktura dostane číslo {cislo}.")
             messages.success(request, "Nastavení uloženo.")
             return redirect("faktury:nastaveni")
     else:

@@ -10,9 +10,11 @@
   <div class="akce">
     <a class="tl" href="{% url 'faktury:pdf' f.pk %}?stahnout=1">Stáhnout PDF</a>
     {% if nav_zapis %}
+      {% if f.lze_upravit %}
+        <a class="tl" href="{% url 'faktury:upravit' f.pk %}"{% if f.stav == 'odeslana' %} onclick="return confirm('Faktura už byla odeslána zákazníkovi. Po úpravě mu pošlete opravenou verzi. Pokračovat?')"{% endif %}>Upravit</a>
+      {% endif %}
       {% if f.upravitelna %}
-        <a class="tl" href="{% url 'faktury:upravit' f.pk %}">Upravit</a>
-        <form method="post" action="{% url 'faktury:vystavit' f.pk %}" onsubmit="return confirm('Vystavit fakturu? Přidělí se jí číslo a už nepůjde měnit.')">{% csrf_token %}<button class="tl tl-hlavni">Vystavit</button></form>
+        <form method="post" action="{% url 'faktury:vystavit' f.pk %}" onsubmit="return confirm('Vystavit fakturu? Přidělí se jí číslo a vytvoří PDF.')">{% csrf_token %}<button class="tl tl-hlavni">Vystavit</button></form>
       {% else %}
         {% if f.stav != 'storno' %}<a class="tl tl-hlavni" href="{% url 'faktury:odeslat' f.pk %}">Odeslat e-mailem</a>{% endif %}
       {% endif %}
@@ -60,6 +62,26 @@
 {% endif %}
 
 <iframe class="nahled-pdf" src="{% url 'faktury:pdf' f.pk %}" title="Náhled faktury" style="margin-top:16px"></iframe>
+
+{% if nav_zapis and f.upravitelna %}
+<div class="akce" style="margin-top:12px">
+  <form method="post" action="{% url 'faktury:vystavit' f.pk %}" onsubmit="return confirm('Vystavit fakturu? Přidělí se jí číslo a vytvoří PDF.')">{% csrf_token %}<button class="tl tl-hlavni">Vystavit fakturu</button></form>
+  <a class="tl" href="{% url 'faktury:upravit' f.pk %}">Upravit</a>
+</div>
+{% endif %}
+
+{% if nav_zapis %}
+<details class="karta" style="margin-top:16px">
+  <summary>Uložit jako šablonu</summary>
+  <form method="post" action="{% url 'faktury:sablona_ze_faktury' f.pk %}" style="display:flex;gap:8px;align-items:flex-end;margin-top:10px">
+    {% csrf_token %}
+    <div class="pole" style="flex:1"><label for="sab-nazev">Název šablony</label>
+      <input id="sab-nazev" name="nazev" maxlength="100" value="{{ f.odberatel.nazev }}" required></div>
+    <button class="tl">Uložit šablonu</button>
+  </form>
+  <p class="napoveda">Uloží odběratele, položky a texty. Stejný název přepíše existující šablonu. Do textů lze dát <code>{minuly_mesic} {minuly_rok}</code> apod.</p>
+</details>
+{% endif %}
 
 {% if nav_zapis and f.upravitelna %}
 <form method="post" action="{% url 'faktury:smazat' f.pk %}" style="margin-top:12px" onsubmit="return confirm('Smazat koncept?')">{% csrf_token %}<button class="tl tl-male tl-nebezpecne">Smazat koncept</button></form>
