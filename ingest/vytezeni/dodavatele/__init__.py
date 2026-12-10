@@ -4,7 +4,7 @@ Nový dodavatel: modul s parsuj(text) + funkce normalizuj(v) -> doklad, a zázna
 """
 from decimal import Decimal
 
-from . import abra, br, rittal
+from . import abra, br, office, rittal
 
 
 def _rittal(text, **kw):
@@ -45,8 +45,16 @@ PARSERY = {
 }
 
 # parser podle šablony (podle značky v textu) – pro všechny dodavatele, kteří fakturují z daného systému
+class _Nase:
+    """Značka pro faktury z office.rudolf.cz – kombinace prvků šablony, ne jeden text."""
+    @staticmethod
+    def search(text):
+        return office.je_nase(text)
+
+
 SABLONY = [
     (abra.ZNACKA, "ABRA", abra.parsuj, True),
+    (_Nase, "office", office.parsuj, True),
 ]
 
 
