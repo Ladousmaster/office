@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Důvěryhodní dodavatelé{% endblock %}
+{% block content %}
+<div class="zahlavi"><div><div class="nad">-K1 · přijaté faktury</div><h1>Přijaté faktury</h1></div></div>
+{% include "ingest/_zalozky.html" with zalozka="duveryhodni" %}
+
+<div class="karta">
+  <p style="margin-top:0">Faktury od těchto dodavatelů se po přijetí <strong>zapíší do ABRY automaticky</strong>, pokud splní všechny pojistky:</p>
+  <ul class="napoveda" style="margin:0 0 0 18px">
+    <li>data jsou z ISDOC nebo z parseru (ne z AI ani ručně),</li>
+    <li>kontroly nehlásí žádnou chybu (součty, IČO, duplicita, typ dokladu),</li>
+    <li>bankovní účet sedí s adresářem ABRY nebo s dříve zapsanou fakturou – <strong>nový nebo změněný účet automaticky nikdy neprojde</strong>,</li>
+    <li>částka je pod nastaveným limitem.</li>
+  </ul>
+  <p class="napoveda" style="margin-bottom:0">Co pojistky nesplní, zůstane ke kontrole s vysvětlením proč.</p>
+</div>
+
+{% if navrhy and nav_zapis %}
+<div class="karta">
+  <h2 style="margin-top:0">Návrhy</h2>
+  <p class="napoveda">Dodavatelé, jejichž faktury jste už opakovaně schválili:</p>
+  <ul class="prilohy-seznam">
+  {% for n in navrhy %}
+    <li><strong>{{ n.nazev|default:n.ico }}</strong> <span class="napoveda">IČO {{ n.ico }} · zapsáno {{ n.pocet }}×</span>
+      <form method="post" style="margin-left:auto">{% csrf_token %}<input type="hidden" name="akce" value="pridat"><input type="hidden" name="ico" value="{{ n.ico }}"><button class="tl tl-male tl-hlavni">Přidat</button></form></li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Dodavatel</th><th>Automaticky</th><th>Limit k úhradě</th><th>Poznámka</th><th class="c">Zapsáno auto.</th><th></th></tr></thead>
+    <tbody>
+    {% for dd, f, pocet in radky %}
+      <tr>
+        <form method="post" id="f{{ dd.pk }}">{% csrf_token %}<input type="hidden" name="pk" value="{{ dd.pk }}"></form>
+        <td><strong>{{ dd.nazev }}</strong><div class="napoveda">IČO {{ dd.ico }}</div></td>
+        <td><input type="checkbox" name="auto_zapis" form="f{{ dd.pk }}" {% if dd.auto_zapis %}checked{% endif %} {% if not nav_zapis %}disabled{% endif %}></td>
+        <td><input type="number" name="limit" step="1" min="0" form="f{{ dd.pk }}" value="{{ dd.limit|default_if_none:''|floatformat:'0' }}" placeholder="bez limitu" style="width:130px" {% if not nav_zapis %}disabled{% endif %}></td>
+        <td><input name="poznamka" maxlength="255" form="f{{ dd.pk }}" value="{{ dd.poznamka }}" {% if not nav_zapis %}disabled{% endif %}></td>
+        <td class="c">{{ pocet }}</td>
+        <td>{% if nav_zapis %}<div style="display:flex;gap:6px">
+          <button class="tl tl-male" name="akce" value="ulozit" form="f{{ dd.pk }}">Uložit</button>
+          <button class="tl tl-male tl-nebezpecne" name="akce" value="odebrat" form="f{{ dd.pk }}" onclick="return confirm('Odebrat {{ dd.nazev|escapejs }} z důvěryhodných?')">Odebrat</button></div>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="prazdne">Zatím žádní. Přidáte je u dokladu tlačítkem <em>Důvěřovat dodavateli</em> nebo z návrhů.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

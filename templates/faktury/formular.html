@@ -43,6 +43,7 @@
       {% include "_pole.html" with f=form.forma_uhrady tr="s3" %}
       {% include "_pole.html" with f=form.rada tr="s3" %}
       {% include "_pole.html" with f=form.cislo tr="s3" %}
+      {% if form.evid_zakazka %}{% include "_pole.html" with f=form.evid_zakazka tr="s6" %}{% endif %}
       {% include "_pole.html" with f=form.variabilni_symbol tr="s3" %}
       {% include "_pole.html" with f=form.konstantni_symbol tr="s3" %}
       {% include "_pole.html" with f=form.zakazka tr="s3" %}

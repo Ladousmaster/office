@@ -167,6 +167,7 @@ def kopie(f: Faktura, user) -> Faktura:
         firma=f.firma, rada=f.rada, odberatel=f.odberatel, datum_vystaveni=dnes, duzp=dnes,
         datum_splatnosti=dnes + timedelta(days=dni), forma_uhrady=f.forma_uhrady,
         konstantni_symbol=f.konstantni_symbol, prenesena_dph=f.prenesena_dph, zakazka=f.zakazka,
+        evid_zakazka=f.evid_zakazka,
         uvodni_text=f.uvodni_text, poznamka=f.poznamka, vytvoril=user,
     )
     for p in f.polozky.all():

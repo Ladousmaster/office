@@ -72,3 +72,12 @@ class PrijatyDokladAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import DuveryhodnyDodavatel  # noqa: E402
+
+
+@admin.register(DuveryhodnyDodavatel)
+class DuveryhodnyDodavatelAdmin(admin.ModelAdmin):
+    list_display = ("nazev", "ico", "auto_zapis", "limit", "firma")
+    list_filter = ("firma", "auto_zapis")

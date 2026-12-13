@@ -66,6 +66,6 @@ def prepni_firmu(request):
         ns = resolve(urlsplit(dalsi).path).namespace
     except Resolver404:
         ns = ""
-    if ns in ("faktury", "ingest"):
+    if ns in ("faktury", "ingest", "zakazky"):
         return redirect(f"{ns}:seznam")
     return redirect(dalsi)

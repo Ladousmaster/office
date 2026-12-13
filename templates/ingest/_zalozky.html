@@ -1,4 +1,5 @@
 <div class="zalozky">
   <a href="{% url 'ingest:seznam' %}" class="{% if zalozka == 'doklady' %}vybrano{% endif %}">Doklady</a>
   <a href="{% url 'ingest:zpravy' %}" class="{% if zalozka == 'zpravy' %}vybrano{% endif %}">Přijaté e-maily</a>
+  <a href="{% url 'ingest:duveryhodni' %}" class="{% if zalozka == 'duveryhodni' %}vybrano{% endif %}">Důvěryhodní dodavatelé</a>
 </div>

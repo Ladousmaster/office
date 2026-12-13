@@ -27,7 +27,8 @@
   <div class="karta">
     <div class="udaj">Odběratel<b>{{ f.odberatel_udaje.nazev|default:f.odberatel.nazev }}</b></div>
     <div class="udaj" style="margin-top:6px">{% if f.odberatel.ico %}IČO {{ f.odberatel.ico }}{% endif %}{% if f.odberatel.dic %} · DIČ {{ f.odberatel.dic }}{% endif %}</div>
-    {% if f.zakazka %}<div class="udaj" style="margin-top:10px">Zakázka<b>{{ f.zakazka }}</b></div>{% endif %}
+    {% if f.zakazka %}<div class="udaj" style="margin-top:10px">Zakázka / objednávka<b>{{ f.zakazka }}</b></div>{% endif %}
+    {% if f.evid_zakazka %}<div class="udaj" style="margin-top:10px">Evidence zakázek<b><a href="{% url 'zakazky:detail' f.evid_zakazka_id %}">{{ f.evid_zakazka }}</a></b></div>{% endif %}
   </div>
   <div class="karta">
     <dl class="dl">

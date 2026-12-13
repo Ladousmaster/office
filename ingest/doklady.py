@@ -52,8 +52,13 @@ def _vychozi_typ(firma, ico, druh="faktura"):
 
 def _doplnit_z_ares(d):
     if d.dodavatel_ico and not d.dodavatel_nazev:
-        from flexi.models import FlexiAdresa
-        a = FlexiAdresa.objects.filter(firma=d.firma, ico=d.dodavatel_ico).first()
+        try:
+            from flexi.models import FlexiAdresa
+            with transaction.atomic():   # savepoint – chyba tady nesmí shodit celé vytěžení
+                a = FlexiAdresa.objects.filter(firma=d.firma, ico=d.dodavatel_ico).first()
+        except Exception as e:
+            log.warning("Adresář ABRY nedostupný: %s", e)
+            a = None
         if a:
             d.dodavatel_nazev, d.dodavatel_dic = a.nazev[:255], d.dodavatel_dic or a.dic[:14]
             return
@@ -99,9 +104,17 @@ def prepocitej_kontroly(d: PrijatyDoklad, ulozit=True):
                                              f"dokladu ({d.typ_isdoc or 'faktura'})."})
     try:
         from flexi.adresar import kontrola_dodavatele
-        k += kontrola_dodavatele(d.firma, d.dodavatel_ico, d.cislo_uctu, d.iban)[0]
+        with transaction.atomic():   # savepoint
+            k += kontrola_dodavatele(d.firma, d.dodavatel_ico, d.cislo_uctu, d.iban)[0]
     except Exception as e:  # kontrola je bonus, nesmí shodit vytěžení
         log.warning("Kontrola proti adresáři ABRY: %s", e)
+    try:
+        from .auto import poznamka_auto
+        with transaction.atomic():
+            if (pozn := poznamka_auto(d, k)):
+                k.append(pozn)
+    except Exception as e:
+        log.warning("Kontrola automatického zápisu: %s", e)
     d.kontroly = k
     if ulozit:
         d.save(update_fields=["kontroly", "zmeneno"])
@@ -174,11 +187,14 @@ def vytez_zpravu(z: PrijataZprava, znovu=False, llm=True) -> list[PrijatyDoklad]
 
 
 def vytez_cekajici(limit=50) -> int:
+    from .auto import zpracuj_automaticky
     n = 0
     for z in PrijataZprava.objects.filter(stav=PrijataZprava.Stav.PRIJATO, firma__isnull=False)[:limit]:
         try:
-            vytez_zpravu(z)
+            nove = vytez_zpravu(z)
             n += 1
         except Exception:
             log.exception("Vytěžení zprávy %s selhalo", z.pk)
+            continue
+        zpracuj_automaticky(nove)
     return n

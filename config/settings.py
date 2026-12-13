@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "flexi",
     "ingest",
     "faktury",
+    "zakazky",
 ]
 
 MIDDLEWARE = [

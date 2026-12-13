@@ -152,6 +152,8 @@ class PrijatyDoklad(FiremniModel):
     popis = models.CharField("popis", max_length=255, blank=True,
                              help_text="Text dokladu v ABRĚ (co se nakupovalo).")
     zakazka = models.CharField("zakázka (kód ve Flexi)", max_length=40, blank=True)
+    evid_zakazka = models.ForeignKey("zakazky.Zakazka", on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="doklady_prijate", verbose_name="zakázka")
     reference = models.CharField("objednávka / reference", max_length=255, blank=True)
     poznamka = models.TextField("interní poznámka", blank=True)
 
@@ -159,6 +161,7 @@ class PrijatyDoklad(FiremniModel):
     puvodni = models.JSONField("vytěžená data (originál)", default=dict, blank=True)
     kontroly = models.JSONField(default=list, blank=True)
 
+    automaticky = models.BooleanField("zapsáno automaticky", default=False)
     flexi_id = models.CharField("ID ve Flexi", max_length=20, blank=True)
     flexi_kod = models.CharField("číslo dokladu v ABRĚ", max_length=40, blank=True)
     zapsano = models.DateTimeField("zapsáno", null=True, blank=True)
@@ -204,3 +207,24 @@ class PrijatyDoklad(FiremniModel):
             if z or h:
                 r.append({"sazba": sazba, "zaklad": z, "dph": h})
         return r
+
+
+class DuveryhodnyDodavatel(FiremniModel):
+    """Dodavatel, jehož faktury se smí zapsat do ABRY bez ručního schválení (při splnění všech pojistek)."""
+    ico = models.CharField("IČO", max_length=12)
+    nazev = models.CharField("název", max_length=255)
+    auto_zapis = models.BooleanField("automatický zápis do ABRY", default=True)
+    limit = models.DecimalField("limit k úhradě (Kč)", max_digits=14, decimal_places=2, null=True, blank=True,
+                                help_text="Faktury nad limit půjdou ke kontrole. Prázdné = bez limitu.")
+    poznamka = models.CharField("poznámka", max_length=255, blank=True)
+    vytvoril = models.ForeignKey("core.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "důvěryhodný dodavatel"
+        verbose_name_plural = "důvěryhodní dodavatelé"
+        ordering = ["nazev"]
+        constraints = [models.UniqueConstraint(fields=["firma", "ico"], name="uniq_duveryhodny_ico")]
+
+    def __str__(self):
+        return f"{self.nazev} ({self.ico})"

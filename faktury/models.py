@@ -147,6 +147,8 @@ class Faktura(FiremniModel):
     konstantni_symbol = models.CharField("konstantní symbol", max_length=4, blank=True)
     prenesena_dph = models.BooleanField("přenesená daňová povinnost (§ 92a)", default=False)
     zakazka = models.CharField("zakázka / objednávka", max_length=100, blank=True)
+    evid_zakazka = models.ForeignKey("zakazky.Zakazka", on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="faktury_vydane", verbose_name="zakázka (evidence)")
     uvodni_text = models.TextField("úvodní text", blank=True)
     poznamka = models.TextField("poznámka na faktuře", blank=True)
 

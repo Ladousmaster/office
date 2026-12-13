@@ -261,3 +261,21 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); ve
 /* šablony */
 .sablony-volba { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sablony-volba form { margin: 0; }
+
+/* info řádek v kontrolách, mobil */
+.kontroly li.info { color: var(--brand); background: #E6E9F8; }
+.kontroly li.info::before { content: "i"; font-style: italic; }
+.jen-mobil { display: none; }
+@media (max-width: 760px) {
+  .jen-mobil { display: inline-flex; margin-bottom: 8px; }
+  .nahled-pdf, .kontrola-pdf .nahled-pdf { display: none; }   /* mobilní prohlížeče PDF v rámečku nezobrazí */
+}
+
+/* -K4 zakázky */
+.stav-z-priprava { background: #ECEDF2; color: var(--muted); }
+.stav-z-rozpracovana { background: var(--tag-bg); color: var(--tag-fg); }
+.stav-z-dokoncena { background: #E6E9F8; color: var(--brand); }
+.stav-z-uzavrena { background: var(--ok-bg); color: var(--ok); }
+.stav-z-zrusena { background: #ECEDF2; color: var(--muted); text-decoration: line-through; }
+.prirazeni { display: flex; gap: 8px; margin-top: 12px; }
+.prirazeni select { flex: 1; }

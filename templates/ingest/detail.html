@@ -45,6 +45,7 @@
 {% endif %}
 
 {% if nahled %}
+<a class="tl tl-male jen-mobil" href="{% url 'ingest:priloha' nahled.pk %}" target="_blank" rel="noopener" style="margin-top:16px">Otevřít PDF</a>
 <iframe class="nahled-pdf" name="nahled" src="{% url 'ingest:priloha' nahled.pk %}" title="Náhled přílohy" style="margin-top:16px"></iframe>
 {% endif %}
 {% endblock %}

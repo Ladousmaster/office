@@ -131,6 +131,16 @@ def doklad(request, pk):
                 messages.success(request, f"Označeno jako zapsané ručně ({d.flexi_kod}).")
                 return _pokracovat(d)
 
+        elif akce == "duveryhodny" and d.dodavatel_ico:
+            from .models import DuveryhodnyDodavatel
+            dd, nove = DuveryhodnyDodavatel.objects.get_or_create(
+                firma=d.firma, ico=d.dodavatel_ico,
+                defaults={"nazev": d.dodavatel_nazev or d.dodavatel_ico, "vytvoril": request.user})
+            messages.success(request, f"{dd.nazev} je mezi důvěryhodnými dodavateli – jeho další faktury se při "
+                                      "splnění pojistek zapíší do ABRY automaticky." if nove else f"{dd.nazev} už je důvěryhodný.")
+            sluzby.prepocitej_kontroly(d)
+            return redirect("ingest:doklad", d.pk)
+
         elif akce == "vytezit" and d.stav == d.Stav.KE_KONTROLE:
             zprava = d.zprava
             try:
@@ -144,8 +154,10 @@ def doklad(request, pk):
             messages.info(request, "Vytěženo znovu.")
             return redirect("ingest:doklad", nove[0].pk)
 
+    from .models import DuveryhodnyDodavatel
+    duveryhodny = DuveryhodnyDodavatel.objects.filter(firma=d.firma, ico=d.dodavatel_ico).first() if d.dodavatel_ico else None
     return render(request, "ingest/doklad.html", {
-        "d": d, "form": form, "rucne_form": rucne_form,
+        "d": d, "form": form, "rucne_form": rucne_form, "duveryhodny": duveryhodny,
         "chyb": d.pocet_chyb, "dalsi": _dalsi_ke_kontrole(d),
         "flexi": _flexi_pripraveno(d),
     })
@@ -181,6 +193,9 @@ def nahrat(request):
             duplicity += z.prilohy.filter(duplicita=True).count()
             nove = sluzby.vytez_zpravu(z, llm=False)
             if nove:
+                from .auto import zpracuj_automaticky
+                if (n_auto := zpracuj_automaticky(nove)):
+                    messages.success(request, f"{n_auto} doklad(ů) od důvěryhodného dodavatele zapsáno do ABRY automaticky.")
                 doklady.extend(nove)
             else:
                 na_pozadi += 1
@@ -195,6 +210,47 @@ def nahrat(request):
             messages.success(request, f"Nahráno a vytěženo: {len(doklady)} dokladů.")
         return redirect("ingest:seznam")
     return render(request, "ingest/nahrat.html", {"limit_mb": settings.INGEST_MAX_PRILOHA // 1024 // 1024})
+
+
+@modul_vyzadovan("ingest")
+def duveryhodni(request):
+    from .auto import kandidati
+    from .forms import DuveryhodnyForm
+    from .models import DuveryhodnyDodavatel
+    qs = DuveryhodnyDodavatel.objects.filter(firma=request.firma)
+    if request.method == "POST":
+        from core.pristup import muze_zapisovat
+        if not muze_zapisovat(request):
+            raise PermissionDenied
+        akce = request.POST.get("akce")
+        if akce == "pridat":
+            ico = (request.POST.get("ico") or "").strip()
+            posledni = PrijatyDoklad.objects.filter(firma=request.firma, dodavatel_ico=ico).order_by("-pk").first()
+            if ico:
+                DuveryhodnyDodavatel.objects.get_or_create(firma=request.firma, ico=ico, defaults={
+                    "nazev": posledni.dodavatel_nazev if posledni else ico, "vytvoril": request.user})
+                messages.success(request, "Dodavatel přidán mezi důvěryhodné.")
+        elif akce == "ulozit":
+            dd = get_object_or_404(qs, pk=request.POST.get("pk"))
+            form = DuveryhodnyForm(request.POST, instance=dd)
+            if form.is_valid():
+                form.save()
+                messages.success(request, f"{dd.nazev}: uloženo.")
+            else:
+                messages.error(request, f"{dd.nazev}: " + "; ".join(e for v in form.errors.values() for e in v))
+        elif akce == "odebrat":
+            dd = get_object_or_404(qs, pk=request.POST.get("pk"))
+            dd.delete()
+            messages.info(request, f"{dd.nazev} odebrán z důvěryhodných.")
+        return redirect("ingest:duveryhodni")
+    navrhy = []
+    for k in kandidati(request.firma):
+        posledni = PrijatyDoklad.objects.filter(firma=request.firma, dodavatel_ico=k["dodavatel_ico"]).order_by("-pk").first()
+        navrhy.append({"ico": k["dodavatel_ico"], "pocet": k["pocet"], "nazev": posledni.dodavatel_nazev if posledni else ""})
+    radky = [(dd, DuveryhodnyForm(instance=dd, prefix=f"d{dd.pk}"),
+              PrijatyDoklad.objects.filter(firma=request.firma, dodavatel_ico=dd.ico, automaticky=True).count())
+             for dd in qs]
+    return render(request, "ingest/duveryhodni.html", {"radky": radky, "navrhy": navrhy})
 
 
 def _flexi_pripraveno(d):

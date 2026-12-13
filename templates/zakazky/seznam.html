@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Zakázky{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K4 · zakázky</div><h1>Zakázky</h1></div>
+  <div class="akce">
+    {% if nav_zapis and nav_firma.flexi_kod %}<form method="post" action="{% url 'zakazky:nacist_abra' %}">{% csrf_token %}<button class="tl" title="Načte zakázky (a zákazníky) z ABRA Flexi">⟳ Načíst z ABRY</button></form>{% endif %}
+    {% if nav_zapis and not nav_firma.flexi_kod %}<a class="tl tl-hlavni" href="{% url 'zakazky:nova' %}">+ Nová zakázka</a>{% endif %}
+  </div>
+</div>
+
+<div class="filtry">
+  <a href="?stav=otevrene" class="{% if stav == 'otevrene' %}vybrano{% endif %}">Otevřené</a>
+  <a href="?stav=" class="{% if not stav %}vybrano{% endif %}">Vše</a>
+  {% for k, n in stavy %}<a href="?stav={{ k }}" class="{% if stav == k %}vybrano{% endif %}">{{ n }}</a>{% endfor %}
+  <form method="get"><input type="hidden" name="stav" value="{{ stav }}"><input type="search" name="q" value="{{ q }}" placeholder="Kód, název, zákazník…" style="width:220px"></form>
+</div>
+
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Kód</th><th>Zakázka</th><th>Zákazník</th><th>Stav</th><th class="c">Příjmy</th><th class="c">Náklady</th><th class="c">Zisk</th><th class="c">Marže</th></tr></thead>
+    <tbody>
+    {% for z, b in radky %}
+      <tr>
+        <td><a href="{% url 'zakazky:detail' z.pk %}"><strong>{{ z.kod }}</strong></a></td>
+        <td><a href="{% url 'zakazky:detail' z.pk %}">{{ z.nazev }}</a></td>
+        <td>{{ z.odberatel.nazev|default:"—" }}</td>
+        <td><span class="stav stav-z-{{ z.stav }}">{{ z.get_stav_display }}</span></td>
+        <td class="c">{{ b.prijmy|kc }}</td>
+        <td class="c">{{ b.naklady|kc }}</td>
+        <td class="c {% if b.zisk < 0 %}cervene{% endif %}"><strong>{{ b.zisk|kc }}</strong></td>
+        <td class="c">{% if b.marze is not None %}{{ b.marze }} %{% else %}—{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="prazdne">Žádné zakázky.{% if nav_firma.flexi_kod %} Načtěte je z ABRY tlačítkem nahoře.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if radky %}<tfoot><tr><td colspan="4">Součet (bez DPH)</td><td class="c">{{ soucet.prijmy|kc }}</td><td class="c">{{ soucet.naklady|kc }}</td><td class="c"><strong>{{ soucet.zisk|kc }}</strong></td><td></td></tr></tfoot>{% endif %}
+  </table>
+</div>
+{% endblock %}

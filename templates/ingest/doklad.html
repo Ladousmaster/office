@@ -13,7 +13,8 @@
 
 <div class="kontrola">
   <div class="kontrola-pdf">
-    {% if d.priloha %}<iframe class="nahled-pdf" src="{% url 'ingest:priloha' d.priloha_id %}" title="PDF faktury"></iframe>
+    {% if d.priloha %}<a class="tl tl-male jen-mobil" href="{% url 'ingest:priloha' d.priloha_id %}" target="_blank" rel="noopener">Otevřít PDF</a>
+    <iframe class="nahled-pdf" src="{% url 'ingest:priloha' d.priloha_id %}" title="PDF faktury"></iframe>
     {% else %}<div class="karta prazdne">Doklad nemá PDF (přišel jen ISDOC).</div>{% endif %}
   </div>
 
@@ -22,6 +23,16 @@
     <ul class="kontroly">
       {% for k in d.kontroly %}<li class="{{ k.uroven }}">{{ k.text }}</li>{% endfor %}
     </ul>
+    {% endif %}
+
+    {% if d.automaticky %}<ul class="zpravy"><li class="info">Zapsáno do ABRY automaticky (důvěryhodný dodavatel, všechny pojistky splněny).</li></ul>{% endif %}
+    {% if nav_zapis and d.dodavatel_ico and not duveryhodny and d.stav != 'zamitnuto' %}
+    <form method="post" class="karta" style="display:flex;gap:10px;align-items:center;padding:10px 14px">{% csrf_token %}
+      <span class="napoveda" style="flex:1">Faktury od tohoto dodavatele zapisovat do ABRY automaticky?</span>
+      <button class="tl tl-male" name="akce" value="duveryhodny">Důvěřovat dodavateli</button>
+    </form>
+    {% elif duveryhodny %}
+    <p class="napoveda">✓ Důvěryhodný dodavatel{% if duveryhodny.limit %} · limit {{ duveryhodny.limit|kc }} Kč{% endif %}{% if not duveryhodny.auto_zapis %} · automatický zápis vypnutý{% endif %} · <a href="{% url 'ingest:duveryhodni' %}">nastavení</a></p>
     {% endif %}
 
     {% if d.chyba %}<ul class="zpravy"><li class="error">Poslední zápis do ABRY: {{ d.chyba }}</li></ul>{% endif %}
@@ -59,6 +70,7 @@
         {% include "_pole.html" with f=form.cislo_uctu tr="s6" %}
         {% include "_pole.html" with f=form.iban tr="s6" %}
         {% include "_pole.html" with f=form.popis tr="s12" %}
+        {% if form.evid_zakazka %}{% include "_pole.html" with f=form.evid_zakazka tr="s6" %}{% endif %}
         {% include "_pole.html" with f=form.zakazka tr="s6" %}
         {% include "_pole.html" with f=form.poznamka tr="s12" %}
       </div>
@@ -81,6 +93,7 @@
         {% for r in d.rozpis %}<dt>Základ {{ r.sazba }} %</dt><dd>{{ r.zaklad|kc }} + DPH {{ r.dph|kc }}</dd>{% endfor %}
         <dt>K úhradě</dt><dd>{{ d.k_uhrade|kc:d.mena }}</dd>
         <dt>Účet</dt><dd>{{ d.cislo_uctu|default:d.iban|default:"—" }}</dd>
+        {% if d.evid_zakazka %}<dt>Zakázka</dt><dd><a href="{% url 'zakazky:detail' d.evid_zakazka_id %}">{{ d.evid_zakazka }}</a></dd>{% endif %}
         {% if d.flexi_kod %}<dt>V ABRĚ</dt><dd>{{ d.flexi_kod }}{% if d.zapsano %} · {{ d.zapsano|date:"j. n. Y H:i" }}{% endif %}{% if d.zapsal %} · {{ d.zapsal }}{% endif %}</dd>{% endif %}
       </dl>
       {% if nav_zapis %}

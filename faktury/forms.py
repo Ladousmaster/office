@@ -1,6 +1,7 @@
 import re
 
 from django import forms
+from django.db import models
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 
@@ -13,7 +14,7 @@ DATUM = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 class FakturaForm(forms.ModelForm):
     class Meta:
         model = Faktura
-        fields = ["odberatel", "rada", "cislo", "datum_vystaveni", "duzp", "datum_splatnosti", "forma_uhrady",
+        fields = ["odberatel", "rada", "cislo", "evid_zakazka", "datum_vystaveni", "duzp", "datum_splatnosti", "forma_uhrady",
                   "variabilni_symbol", "konstantni_symbol", "zakazka", "prenesena_dph", "uvodni_text", "poznamka"]
         widgets = {"datum_vystaveni": DATUM, "duzp": DATUM, "datum_splatnosti": DATUM,
                    "uvodni_text": forms.Textarea(attrs={"rows": 2}), "poznamka": forms.Textarea(attrs={"rows": 2})}
@@ -25,6 +26,15 @@ class FakturaForm(forms.ModelForm):
         self.fields["cislo"].label = "Číslo faktury"
         self.fields["cislo"].help_text = "Prázdné = přidělí se z číselné řady při vystavení."
         self.firma = firma
+        if firma.ma_modul("zakazky"):
+            from zakazky.models import Zakazka
+            otevrene = Zakazka.objects.filter(firma=firma).filter(
+                models.Q(stav__in=Zakazka.OTEVRENE) | models.Q(pk=self.instance.evid_zakazka_id or 0))
+            self.fields["evid_zakazka"].queryset = otevrene
+            self.fields["evid_zakazka"].label = "Zakázka (evidence)"
+            self.fields["evid_zakazka"].empty_label = "— bez zakázky —"
+        else:
+            del self.fields["evid_zakazka"]
         if not platce:
             del self.fields["prenesena_dph"]
             del self.fields["duzp"]

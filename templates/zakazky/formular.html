@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block head_title %}{% if nova %}Nová zakázka{% else %}{{ z.kod }}{% endif %}{% endblock %}
+{% block obsah_trida %}obsah-uzky{% endblock %}
+{% block content %}
+<div class="zahlavi"><div><div class="nad">-K4 · <a href="{% url 'zakazky:seznam' %}">zakázky</a></div><h1>{% if nova %}Nová zakázka{% else %}{{ z.kod }} – úprava{% endif %}</h1></div></div>
+<form method="post" class="karta">
+  {% csrf_token %}
+  <div class="formular">
+    {% include "_pole.html" with f=form.kod tr="s4" %}
+    {% include "_pole.html" with f=form.nazev tr="s8" %}
+    {% include "_pole.html" with f=form.odberatel tr="s8" %}
+    {% include "_pole.html" with f=form.stav tr="s4" %}
+    {% include "_pole.html" with f=form.zahajeni tr="s6" %}
+    {% include "_pole.html" with f=form.ukonceni tr="s6" %}
+    {% include "_pole.html" with f=form.rozpocet tr="s6" %}
+    {% include "_pole.html" with f=form.rozpocet_naklady tr="s6" %}
+    {% if form.flexi_kod %}{% include "_pole.html" with f=form.flexi_kod tr="s6" %}{% endif %}
+    {% include "_pole.html" with f=form.poznamka tr="s12" %}
+  </div>
+  <div class="akce"><button class="tl tl-hlavni" type="submit">Uložit</button>
+    <a class="tl" href="{% if z %}{% url 'zakazky:detail' z.pk %}{% else %}{% url 'zakazky:seznam' %}{% endif %}">Zpět</a></div>
+</form>
+{% endblock %}

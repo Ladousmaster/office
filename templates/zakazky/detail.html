@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}{{ z.kod }} {{ z.nazev }}{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K4 · <a href="{% url 'zakazky:seznam' %}">zakázky</a></div>
+    <h1>{{ z.kod }} – {{ z.nazev }} <span class="stav stav-z-{{ z.stav }}">{{ z.get_stav_display }}</span></h1>
+    <div class="napoveda">{{ z.odberatel.nazev|default:"bez zákazníka" }}{% if z.zahajeni %} · od {{ z.zahajeni|date:"j. n. Y" }}{% endif %}{% if z.ukonceni %} · do {{ z.ukonceni|date:"j. n. Y" }}{% endif %}{% if z.flexi_kod %} · ABRA {{ z.flexi_kod }}{% endif %}</div>
+  </div>
+  <div class="akce">{% if nav_zapis %}<a class="tl" href="{% url 'zakazky:upravit' z.pk %}">Upravit</a>{% endif %}</div>
+</div>
+
+<div class="mrizka mrizka-4">
+  <div class="ukazatel"><div class="popis">Příjmy (vyfakturováno)</div><div class="hodnota">{{ b.prijmy|kc }} Kč</div>
+    <div class="pod">{{ b.pocet_vydanych }} faktur · uhrazeno {{ b.prijmy_uhrazeno|kc }}{% if b.prijmy_koncepty %} · v konceptech {{ b.prijmy_koncepty|kc }}{% endif %}</div></div>
+  <div class="ukazatel"><div class="popis">Náklady</div><div class="hodnota">{{ b.naklady|kc }} Kč</div>
+    <div class="pod">{{ b.pocet_prijatych }} dokladů{% if b.zalohy %} · zálohy {{ b.zalohy|kc }}{% endif %}{% if b.cerpani_nakladu is not None %} · {{ b.cerpani_nakladu }} % plánu{% endif %}</div></div>
+  <div class="ukazatel {% if b.zisk < 0 %}varovani{% endif %}"><div class="popis">Zisk</div><div class="hodnota">{{ b.zisk|kc }} Kč</div>
+    <div class="pod">{% if b.marze is not None %}marže {{ b.marze }} %{% else %}zatím bez příjmů{% endif %}</div></div>
+  <div class="ukazatel"><div class="popis">Rozpočet</div><div class="hodnota">{% if b.rozpocet is not None %}{{ b.rozpocet|kc }} Kč{% else %}—{% endif %}</div>
+    <div class="pod">{% if b.zbyva_vyfakturovat is not None %}zbývá vyfakturovat {{ b.zbyva_vyfakturovat|kc }}{% else %}doplňte v Upravit{% endif %}</div></div>
+</div>
+<p class="napoveda">Všechny částky bez DPH. Zálohové faktury se do nákladů nepočítají – náklad je až konečná faktura.</p>
+
+<div class="karta">
+  <h2 style="margin-top:0">Vydané faktury</h2>
+  <div class="tabulka-obal"><table class="tabulka">
+    <thead><tr><th>Číslo</th><th>Odběratel</th><th>Vystaveno</th><th class="c">Bez DPH</th><th>Stav</th><th></th></tr></thead>
+    <tbody>
+    {% for f in vydane %}
+      <tr><td><a href="{% url 'faktury:detail' f.pk %}">{{ f.cislo|default:"koncept" }}</a></td><td>{{ f.odberatel.nazev }}</td>
+        <td>{{ f.datum_vystaveni|date:"j. n. Y" }}</td><td class="c">{{ f.celkem_bez_dph|kc }}</td><td>{% include "faktury/_stav.html" %}</td>
+        <td>{% if nav_zapis %}<form method="post" action="{% url 'zakazky:priradit' z.pk %}">{% csrf_token %}<input type="hidden" name="druh" value="vydany"><input type="hidden" name="doklad" value="{{ f.pk }}"><button class="tl tl-male" name="akce" value="odebrat" title="Odebrat ze zakázky">✕</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="prazdne">Zatím žádné.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if nav_zapis and volne_vydane %}
+  <form method="post" action="{% url 'zakazky:priradit' z.pk %}" class="prirazeni">{% csrf_token %}<input type="hidden" name="druh" value="vydany">
+    <select name="doklad" required><option value="">Přiřadit vydanou fakturu…</option>
+      {% for f in volne_vydane %}<option value="{{ f.pk }}">{{ f.cislo|default:"koncept" }} · {{ f.odberatel.nazev }} · {{ f.celkem_bez_dph|kc }} Kč</option>{% endfor %}</select>
+    <button class="tl" name="akce" value="pridat">Přiřadit</button></form>
+  {% endif %}
+</div>
+
+<div class="karta">
+  <h2 style="margin-top:0">Přijaté faktury (náklady)</h2>
+  <div class="tabulka-obal"><table class="tabulka">
+    <thead><tr><th>Dodavatel</th><th>Číslo</th><th>Vystaveno</th><th class="c">Bez DPH</th><th>Druh</th><th>Stav</th><th></th></tr></thead>
+    <tbody>
+    {% for d in prijate %}
+      <tr><td><a href="{% url 'ingest:doklad' d.pk %}">{{ d.dodavatel_nazev|default:d.dodavatel_ico }}</a></td><td>{{ d.cislo_dokladu }}{% if d.flexi_kod %}<div class="napoveda">ABRA {{ d.flexi_kod }}</div>{% endif %}</td>
+        <td>{{ d.datum_vystaveni|date:"j. n. Y" }}</td><td class="c">{{ d.zaklad_celkem|kc }}</td><td class="napoveda">{{ d.typ_isdoc|default:"faktura" }}</td>
+        <td><span class="stav stav-d-{{ d.stav }}">{{ d.get_stav_display }}</span></td>
+        <td>{% if nav_zapis %}<form method="post" action="{% url 'zakazky:priradit' z.pk %}">{% csrf_token %}<input type="hidden" name="druh" value="prijaty"><input type="hidden" name="doklad" value="{{ d.pk }}"><button class="tl tl-male" name="akce" value="odebrat" title="Odebrat ze zakázky">✕</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="prazdne">Zatím žádné.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if nav_zapis and volne_prijate %}
+  <form method="post" action="{% url 'zakazky:priradit' z.pk %}" class="prirazeni">{% csrf_token %}<input type="hidden" name="druh" value="prijaty">
+    <select name="doklad" required><option value="">Přiřadit přijatou fakturu…</option>
+      {% for d in volne_prijate %}<option value="{{ d.pk }}">{{ d.dodavatel_nazev|default:d.dodavatel_ico }} · {{ d.cislo_dokladu }} · {{ d.zaklad_celkem|kc }} Kč{% if d.stav == 'zapsano' %} · ABRA {{ d.flexi_kod }}{% endif %}</option>{% endfor %}</select>
+    <button class="tl" name="akce" value="pridat">Přiřadit</button></form>
+  {% if z.flexi_kod %}<p class="napoveda">Doklad, který ještě není v ABŘE, se tam zapíše už se zakázkou {{ z.flexi_kod }}. U již zapsaných dokladů změňte zakázku v ABŘE ručně.</p>{% endif %}
+  {% endif %}
+</div>
+
+{% if z.poznamka %}<div class="karta"><h2 style="margin-top:0">Poznámka</h2>{{ z.poznamka|linebreaksbr }}</div>{% endif %}
+{% endblock %}

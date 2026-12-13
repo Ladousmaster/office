@@ -30,7 +30,7 @@
         <td>{{ d.datum_splatnosti|date:"j. n. Y" }}</td>
         <td class="c"><strong>{{ d.k_uhrade|kc }}</strong>{% if d.mena != 'CZK' %} {{ d.mena }}{% endif %}</td>
         <td>{{ d.typ_dokladu.kod|default:"—" }}</td>
-        <td><span class="napoveda">{{ d.zdroj }}</span></td>
+        <td><span class="napoveda">{{ d.zdroj }}</span>{% if d.automaticky %} <span class="stav stav-d-zapsano" title="Zapsáno automaticky">auto</span>{% endif %}</td>
         <td><span class="stav stav-d-{{ d.stav }}">{{ d.get_stav_display }}</span>{% if d.stav == 'kontrola' and d.pocet_chyb %} <span class="stav stav-d-chyba" title="Chyby v kontrolách">{{ d.pocet_chyb }} ✗</span>{% endif %}</td>
       </tr>
     {% empty %}
