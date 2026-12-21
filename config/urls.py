@@ -12,6 +12,7 @@ urlpatterns = [
     path("faktury/", include("faktury.urls")),
     path("prijate/", include("ingest.urls")),
     path("zakazky/", include("zakazky.urls")),
+    path("kyber/", include("kyber.urls")),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

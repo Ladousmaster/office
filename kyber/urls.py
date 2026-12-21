@@ -1,0 +1,40 @@
+from django.urls import path
+
+from . import views as v
+
+app_name = "kyber"
+urlpatterns = [
+    path("", v.prehled, name="prehled"),
+    path("registrace/", v.registrace, name="registrace"),
+    path("registrace/upravit/", v.registrace_upravit, name="registrace_upravit"),
+    path("registrace/nahrat/", v.nahrat, name="nahrat"),
+    path("dokument/<int:pk>/", v.dokument, name="dokument"),
+    path("dokument/<int:pk>/upravit/", v.dokument_upravit, name="dokument_upravit"),
+    path("opatreni/", v.opatreni, name="opatreni"),
+    path("opatreni/<int:pk>/", v.opatreni_upravit, name="opatreni_upravit"),
+    path("opatreni/zalozit/", v.opatreni_zalozit, name="opatreni_zalozit"),
+    path("opatreni/hromadne/", v.opatreni_hromadne, name="opatreni_hromadne"),
+    path("opatreni/tisk/", v.tisk, name="tisk"),
+    path("opatreni/verze/", v.verze, name="verze"),
+    path("opatreni/verze/<int:pk>/", v.tisk, name="verze_tisk"),
+    path("osoby/", v.osoby, name="osoby"),
+    path("osoby/nova/", v.osoba, name="osoba_nova"),
+    path("osoby/<int:pk>/", v.osoba, name="osoba"),
+    path("ukoly/", v.ukoly, name="ukoly"),
+    path("ukoly/novy/", v.ukol, name="ukol_novy"),
+    path("ukoly/<int:pk>/", v.ukol, name="ukol"),
+    path("rizika/", v.rizika, name="rizika"),
+    path("rizika/nove/", v.riziko, name="riziko_nove"),
+    path("rizika/vzorova/", v.rizika_vzorova, name="rizika_vzorova"),
+    path("rizika/<int:pk>/", v.riziko, name="riziko"),
+    path("incidenty/", v.incidenty, name="incidenty"),
+    path("incidenty/novy/", v.incident, name="incident_novy"),
+    path("incidenty/<int:pk>/", v.incident, name="incident"),
+    path("skoleni/", v.skoleni, name="skoleni"),
+    path("skoleni/nove/", v.skoleni_upravit, name="skoleni_nove"),
+    path("skoleni/<int:pk>/", v.skoleni_upravit, name="skoleni_upravit"),
+    path("dodavatele/", v.dodavatele, name="dodavatele"),
+    path("dodavatele/novy/", v.dodavatel, name="dodavatel_novy"),
+    path("dodavatele/<int:pk>/", v.dodavatel, name="dodavatel"),
+    path("nastaveni/", v.nastaveni, name="nastaveni"),
+]

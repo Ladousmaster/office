@@ -25,4 +25,14 @@ def get_item(slovnik, klic):
     try:
         return slovnik.get(klic)
     except AttributeError:
+        pass
+    try:
+        return slovnik[klic]          # formulář → BoundField
+    except (KeyError, TypeError):
         return None
+
+
+@register.filter
+def split(text, sep=None):
+    """{% for x in "a b c"|split %}"""
+    return text.split(sep)

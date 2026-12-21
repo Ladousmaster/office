@@ -71,7 +71,7 @@ def _doplnit_z_ares(d):
             log.info("ARES pro %s: %s", d.dodavatel_ico, e)
 
 
-def prepocitej_kontroly(d: PrijatyDoklad, ulozit=True):
+def prepocitej_kontroly(d: PrijatyDoklad, ulozit=True, i_duplikat=True):
     ico, _ = _ico_firmy(d.firma)
     odb = (d.puvodni.get("odberatel") or {}).get("ico", "")
     data = {
@@ -88,7 +88,11 @@ def prepocitej_kontroly(d: PrijatyDoklad, ulozit=True):
                                              cislo_dokladu=d.cislo_dokladu)
                 .exclude(pk=d.pk).exclude(stav=PrijatyDoklad.Stav.ZAMITNUTO).first())
         if jiny:
-            dupl = f"doklad {d.cislo_dokladu} od tohoto dodavatele už je v systému ({jiny.get_stav_display().lower()}, přijat {jiny.vytvoreno:%d.%m.%Y})."
+            if i_duplikat and jiny.stav == PrijatyDoklad.Stav.KE_KONTROLE:
+                prepocitej_kontroly(jiny, i_duplikat=False)   # ať duplicitu vidí oba doklady
+            dupl = (f"doklad {d.cislo_dokladu} od tohoto dodavatele už je v systému ({jiny.get_stav_display().lower()}, "
+                    f"přijat {jiny.vytvoreno:%d.%m.%Y %H:%M}, zdroj {jiny.zdroj or '?'}). Jeden z nich smažte – "
+                    "ponechte ten z ISDOC/parseru, je přesnější než LLM.")
     k = zkontroluj(data, ico_firmy=ico, duplicita=dupl)
     for p in d.puvodni.get("_poznamky", []):
         if p.startswith("✗"):

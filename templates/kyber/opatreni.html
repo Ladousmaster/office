@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block head_title %}Přehled opatření{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek="Přehled bezpečnostních opatření" nad="příloha č. 1 vyhl. 410/2025" %}
+
+{% if prazdny %}
+<div class="karta"><p>Přehled zatím není založený.</p>
+  {% if nav_zapis %}<form method="post" action="{% url 'kyber:opatreni_zalozit' %}">{% csrf_token %}<button class="tl tl-hlavni">Založit přehled podle vyhlášky 410/2025</button></form>{% endif %}</div>
+{% else %}
+<div class="filtry">
+  <a href="?" class="{% if not stav %}vybrano{% endif %}">Vše ({{ st.celkem }})</a>
+  <a href="?stav=problem" class="{% if stav == 'problem' %}vybrano{% endif %}">K doplnění ({{ st.problemy|length }})</a>
+  <a href="?stav=povinne" class="{% if stav == 'povinne' %}vybrano{% endif %}">Povinné minimum</a>
+  {% for k, n in stavy %}<a href="?stav={{ k }}" class="{% if stav == k %}vybrano{% endif %}">{{ n }}</a>{% endfor %}
+  <span style="margin-left:auto;display:flex;gap:8px">
+    <a class="tl tl-male" href="{% url 'kyber:tisk' %}" target="_blank">Tisk / PDF</a>
+    <a class="tl tl-male" href="{% url 'kyber:verze' %}">Verze přehledu</a>
+  </span>
+</div>
+
+<form method="post" action="{% url 'kyber:opatreni_hromadne' %}">
+{% csrf_token %}<input type="hidden" name="zpet" value="{{ request.get_full_path }}">
+{% for kod, nazev, polozky in skupiny %}
+<div class="tabulka-obal" style="margin-bottom:14px">
+  <table class="tabulka opatreni">
+    <thead><tr><th colspan="7">§ {{ kod }} · {{ nazev }}</th></tr></thead>
+    <tbody>
+    {% for o in polozky %}
+      <tr id="o{{ o.pk }}">
+        <td style="width:24px">{% if nav_zapis %}<input type="checkbox" name="vyber" value="{{ o.pk }}">{% endif %}</td>
+        <td style="white-space:nowrap"><code>{{ o.kod }}</code>{% if o.povinne %}<br><small class="oranzove" title="Povinné minimum – § 3 odst. 1 písm. b)">povinné</small>{% endif %}</td>
+        <td><a href="{% url 'kyber:opatreni_upravit' o.pk %}">{{ o.text }}</a>
+          {% if o.popis %}<div class="napoveda">{{ o.popis|truncatechars:160 }}</div>{% endif %}
+          {% if o.problem %}<div class="cervene" style="font-size:12px">{{ o.problem }}</div>{% endif %}</td>
+        <td><span class="stav stav-o-{{ o.stav }}">{{ o.get_stav_display }}</span></td>
+        <td class="c">P{{ o.priorita }}</td>
+        <td class="c">{{ o.termin|date:"j. n. Y"|default:"—" }}</td>
+        <td>{{ o.odpovedna|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% empty %}<p class="prazdne">Nic neodpovídá filtru.</p>
+{% endfor %}
+{% if nav_zapis and skupiny %}
+<div class="karta hromadne">
+  <strong>Hromadně u zaškrtnutých:</strong>
+  {{ hromadne.odpovedna }} {{ hromadne.termin }}
+  <button class="tl" type="submit">Nastavit</button>
+</div>
+{% endif %}
+</form>
+<p class="napoveda">Texty jsou zkrácené parafráze. Závazné znění: <a href="{{ znění }}" target="_blank" rel="noopener">vyhláška 410/2025 Sb. v e-Sbírce</a>.
+  {% if nav_zapis %}<form method="post" action="{% url 'kyber:opatreni_zalozit' %}" style="display:inline">{% csrf_token %}<button class="tl tl-male" title="Doplní řádky, které v přehledu chybí (např. po aktualizaci katalogu)">Doplnit z katalogu</button></form>{% endif %}</p>
+{% endif %}
+{% endblock %}

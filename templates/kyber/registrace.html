@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block head_title %}Registrace NÚKIB{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek="Registrace a dokumenty" %}
+<div class="mrizka mrizka-2">
+  <div class="karta">
+    <h2>Registrace regulované služby</h2>
+    {% if reg %}
+    <dl class="dl">
+      <dt>Poskytovatel</dt><dd>{{ reg.nazev }}</dd>
+      <dt>IČO</dt><dd>{{ reg.ico }}{% if nav_firma.ico and nav_firma.ico != reg.ico %} <span class="cervene">(firma má IČO {{ nav_firma.ico }})</span>{% endif %}</dd>
+      <dt>Sídlo</dt><dd>{{ reg.sidlo|default:"—" }}</dd>
+      <dt>Služby</dt><dd>{{ reg.sluzby|linebreaksbr }}</dd>
+      <dt>Režim</dt><dd>{{ reg.get_rezim_display }}</dd>
+      <dt>Spisová značka</dt><dd>{{ reg.spisova_znacka|default:"—" }}</dd>
+      <dt>Ohlášení</dt><dd>{{ reg.datum_ohlaseni|date:"j. n. Y"|default:"—" }} · {{ reg.cj_ohlaseni|default:"" }}</dd>
+      <dt>Rozhodnutí</dt><dd>{{ reg.datum_rozhodnuti|date:"j. n. Y"|default:"—" }} · {{ reg.cj_rozhodnuti }}</dd>
+      <dt>Doručení</dt><dd>{% if reg.datum_doruceni %}{{ reg.datum_doruceni|date:"j. n. Y" }}{% else %}<span class="cervene">doplňte</span>{% endif %}</dd>
+    </dl>
+    {% if reg.lhuty %}<h2 style="margin-top:18px">Lhůty od doručení</h2>
+    <table class="tabulka">{% for popis, d, par in reg.lhuty %}<tr><td class="c">{{ d|date:"j. n. Y" }}</td><td>{{ popis }}</td><td><small>{{ par }}</small></td></tr>{% endfor %}</table>
+    <p class="napoveda">Změny služby, které mohou změnit režim, se hlásí do 60 dnů od změny (§ 9 odst. 1 ZKB) přes Portál NÚKIB.</p>{% endif %}
+    {% else %}<p>Zatím žádná registrace – nahrajte rozhodnutí NÚKIB vpravo, nebo ji vyplňte ručně.</p>{% endif %}
+    {% if nav_zapis %}<div class="akce" style="margin-top:12px"><a class="tl" href="{% url 'kyber:registrace_upravit' %}">{% if reg %}Upravit{% else %}Vyplnit ručně{% endif %}</a></div>{% endif %}
+  </div>
+
+  {% if nav_zapis %}
+  <form method="post" action="{% url 'kyber:nahrat' %}" enctype="multipart/form-data" class="karta" id="nahrani">
+    {% csrf_token %}
+    <h2>Nahrát dokumenty</h2>
+    <label class="upload" for="soubory">
+      <input type="file" id="soubory" name="soubory" multiple accept=".pdf,.docx,.xlsx,.odt,.ods,.zfo,application/pdf" required>
+      <strong>Přetáhněte sem soubory</strong> nebo klikněte a vyberte
+      <span class="napoveda" id="vybrane">Rozhodnutí a osvědčení NÚKIB se rozpoznají a vytěží automaticky</span>
+    </label>
+    <div class="pole" style="margin-top:12px"><label for="druh">Druh (pro ostatní dokumenty)</label>
+      <select name="druh" id="druh"><option value="">— rozpoznat / jiné —</option>{% for k, n in druhy %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+    <div class="akce"><button class="tl tl-hlavni" type="submit">Nahrát</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<h2 style="margin:24px 0 10px">Dokumenty</h2>
+<div class="tabulka-obal"><table class="tabulka">
+  <thead><tr><th>Datum</th><th>Dokument</th><th>Druh</th><th>Revize</th><th>Nahráno</th><th></th></tr></thead>
+  <tbody>
+  {% for d in dokumenty %}<tr>
+    <td class="c">{{ d.datum|date:"j. n. Y"|default:"—" }}</td>
+    <td><a href="{% url 'kyber:dokument' d.pk %}" target="_blank">{{ d.nazev }}</a></td>
+    <td>{{ d.get_druh_display }}</td>
+    <td>{{ d.revize|date:"j. n. Y"|default:"—" }}</td>
+    <td><small>{{ d.nahrano|date:"j. n. Y" }} {{ d.nahral.get_full_name|default:d.nahral.username }}</small></td>
+    <td>{% if nav_zapis %}<a class="tl tl-male" href="{% url 'kyber:dokument_upravit' d.pk %}">Upravit</a>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="6" class="prazdne">Žádné dokumenty.</td></tr>{% endfor %}
+  </tbody></table></div>
+<script>
+(function () {
+  const vstup = document.getElementById("soubory"); if (!vstup) return;
+  const stitek = document.querySelector("label.upload"), info = document.getElementById("vybrane");
+  const ukaz = () => { if (vstup.files.length) info.textContent = [...vstup.files].map(f => f.name).join(", "); };
+  vstup.addEventListener("change", ukaz);
+  ["dragenter", "dragover"].forEach(e => stitek.addEventListener(e, ev => { ev.preventDefault(); stitek.classList.add("nad"); }));
+  ["dragleave", "drop"].forEach(e => stitek.addEventListener(e, ev => { ev.preventDefault(); stitek.classList.remove("nad"); }));
+  stitek.addEventListener("drop", ev => { vstup.files = ev.dataTransfer.files; ukaz(); });
+})();
+</script>
+{% endblock %}

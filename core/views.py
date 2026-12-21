@@ -68,4 +68,6 @@ def prepni_firmu(request):
         ns = ""
     if ns in ("faktury", "ingest", "zakazky"):
         return redirect(f"{ns}:seznam")
+    if ns == "kyber":
+        return redirect("kyber:prehled")
     return redirect(dalsi)

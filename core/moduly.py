@@ -24,6 +24,8 @@ MODULY: dict[str, Modul] = {m.kod: m for m in [
           "Napojení na ABRA Flexi – číslování, adresář, zápis dokladů.", dostupny=False),
     Modul("zakazky", "Zakázky", "-K4", "zakazky:seznam",
           "Evidence zakázek, přiřazení vydaných a přijatých faktur, bilance (příjmy, náklady, zisk)."),
+    Modul("kyber", "Kyberbezpečnost", "-K5", "kyber:prehled",
+          "NÚKIB / NIS2: registrace a lhůty, přehled opatření (vyhl. 410/2025), rizika, incidenty, školení, upomínky."),
 ]}
 
 VOLBY = [(m.kod, f"{m.znacka} {m.nazev}") for m in MODULY.values()]

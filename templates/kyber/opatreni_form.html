@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block head_title %}{{ o.kod }}{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek=o.kod nad=o.nazev_oblasti %}
+<div class="karta" style="margin-bottom:16px">
+  <p style="font-size:16px;margin:0">{{ o.text }}</p>
+  <p class="napoveda" style="margin:6px 0 0">{% if o.povinne %}<strong class="oranzove">Povinné minimum</strong> (§ 3 odst. 1 písm. b) – nelze nezavést. {% endif %}
+    {% if o.typ == "tech" %}Technické opatření.{% else %}Organizační opatření.{% endif %}
+    {% if rizika %}Souvisí s riziky: {% for r in rizika %}<a href="{% url 'kyber:riziko' r.pk %}">{{ r.nazev }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+</div>
+<form method="post" class="karta">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="kontroly">{% for e in form.non_field_errors %}<li class="chyba">{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <div class="formular">
+    {% load office %}
+    {% for f in form %}{% include "_pole.html" with f=f tr=form.sirky|get_item:f.name|default:"s6" %}{% endfor %}
+  </div>
+  <div class="akce">
+    <button class="tl tl-hlavni" type="submit">Uložit</button>
+    <button class="tl tl-modre" type="submit" name="dalsi" value="1">Uložit a další ›</button>
+    <a class="tl" href="{% url 'kyber:opatreni' %}#o{{ o.pk }}">Zpět</a>
+  </div>
+</form>
+{% endblock %}

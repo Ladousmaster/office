@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block head_title %}Kyberbezpečnost{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek="Kyberbezpečnost" %}
+
+{% for u in upozorneni %}{% if forloop.first %}<ul class="kontroly">{% endif %}<li class="varovani">{{ u }}</li>{% if forloop.last %}</ul>{% endif %}{% endfor %}
+
+{% if not reg %}
+<div class="karta">
+  <h2>Začněte nahráním rozhodnutí NÚKIB</h2>
+  <p>Nahrajte <strong>Rozhodnutí o registraci</strong> (PDF z datové schránky) a případně <strong>Osvědčení o digitálním úkonu</strong>.
+     Aplikace z nich vytěží poskytovatele, služby a čísla jednací, po doplnění data doručení spočítá lhůty a založí přehled opatření podle vyhlášky 410/2025.</p>
+  {% if nav_zapis %}<a class="tl tl-hlavni" href="{% url 'kyber:registrace' %}">Nahrát dokumenty NÚKIB</a>
+  <a class="tl" href="{% url 'kyber:registrace_upravit' %}">Vyplnit ručně</a>{% endif %}
+</div>
+{% else %}
+<div class="mrizka mrizka-4">
+  <div class="ukazatel {% if zbyva is not None and zbyva < 60 and st.neposouzeno|add:st.plan %}varovani{% endif %}">
+    <div class="popis">Lhůta pro opatření a hlášení incidentů</div>
+    <div class="hodnota">{% if reg.termin_opatreni %}{{ reg.termin_opatreni|date:"j. n. Y" }}{% else %}?{% endif %}</div>
+    <div class="pod">{% if zbyva is None %}doplňte datum doručení{% elif zbyva >= 0 %}zbývá {{ zbyva }} dní{% else %}lhůta uplynula{% endif %}</div>
+  </div>
+  <a class="ukazatel" href="{% url 'kyber:opatreni' %}">
+    <div class="popis">Opatření posouzena</div>
+    <div class="hodnota">{{ st.procent }} %</div>
+    <div class="progres"><span style="width:{{ st.procent }}%"></span></div>
+    <div class="pod">zavedeno {{ st.zavedeno }} · plán {{ st.plan }} · neposouzeno {{ st.neposouzeno }}</div>
+  </a>
+  <a class="ukazatel {% if st.problemy %}varovani{% endif %}" href="{% url 'kyber:opatreni' %}?stav=problem">
+    <div class="popis">K doplnění</div>
+    <div class="hodnota">{{ st.problemy|length }}</div>
+    <div class="pod">chybí termín, osoba, popis nebo po termínu</div>
+  </a>
+  <a class="ukazatel {% if incidenty %}varovani{% endif %}" href="{% url 'kyber:incidenty' %}">
+    <div class="popis">Otevřené události / incidenty</div>
+    <div class="hodnota">{{ incidenty|length }}</div>
+    <div class="pod">{{ rizika_n }} neošetřených rizik</div>
+  </a>
+</div>
+
+<div class="mrizka mrizka-2" style="margin-top:16px">
+  <div class="karta">
+    <h2>Úkoly</h2>
+    {% if ukoly %}
+    <table class="tabulka">
+      {% for u in ukoly %}<tr>
+        <td class="c">{% if u.termin %}<span class="{% if u.termin < dnes %}cervene{% endif %}">{{ u.termin|date:"j. n. Y" }}</span>{% else %}—{% endif %}</td>
+        <td><a href="{% url 'kyber:ukol' u.pk %}">{{ u.nazev }}</a>{% if u.odpovedna %}<br><small>{{ u.odpovedna }}</small>{% endif %}</td>
+        <td><span class="stav stav-k-{{ u.stav }}">{{ u.get_stav_display }}</span></td>
+      </tr>{% endfor %}
+    </table>
+    {% else %}<p class="napoveda">Žádné otevřené úkoly.</p>{% endif %}
+  </div>
+  <div class="karta">
+    <h2>Registrace</h2>
+    <dl class="dl">
+      <dt>Poskytovatel</dt><dd>{{ reg.nazev }}, IČO {{ reg.ico }}</dd>
+      <dt>Služby</dt><dd>{{ reg.sluzby|linebreaksbr }}</dd>
+      <dt>Režim</dt><dd>{{ reg.get_rezim_display }}</dd>
+      <dt>Rozhodnutí</dt><dd>{{ reg.cj_rozhodnuti }} ze dne {{ reg.datum_rozhodnuti|date:"j. n. Y" }}</dd>
+      <dt>Doručeno</dt><dd>{{ reg.datum_doruceni|date:"j. n. Y"|default:"—" }}</dd>
+    </dl>
+    {% if reg.lhuty %}<table class="tabulka" style="margin-top:12px">
+      {% for popis, d, par in reg.lhuty %}<tr><td class="c">{% if d < dnes %}<s>{{ d|date:"j. n. Y" }}</s>{% else %}<strong>{{ d|date:"j. n. Y" }}</strong>{% endif %}</td><td>{{ popis }}</td><td><small>{{ par }}</small></td></tr>{% endfor %}
+    </table>{% endif %}
+    <p class="napoveda" style="margin-top:10px">Poslední uzavřená verze přehledu: {% if posledni_verze %}<a href="{% url 'kyber:verze_tisk' posledni_verze.pk %}">{{ posledni_verze.vytvoreno|date:"j. n. Y" }}</a>{% else %}zatím žádná{% endif %} ·
+      <a href="{% url 'kyber:nastaveni' %}">Nastavení a únosná míra újmy</a></p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

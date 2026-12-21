@@ -79,6 +79,8 @@
         <button class="tl tl-hlavni" name="akce" value="schvalit">{% if flexi %}Schválit a zapsat do ABRY{% else %}Schválit{% endif %}</button>
         <button class="tl" name="akce" value="ulozit">Uložit a zkontrolovat</button>
         <button class="tl tl-nebezpecne" name="akce" value="zamitnout" formnovalidate onclick="return confirm('Zamítnout? Doklad se nezapíše do ABRY.')">Zamítnout</button>
+        {% if not d.flexi_id %}<button class="tl tl-nebezpecne" name="akce" value="smazat" formnovalidate style="margin-left:auto"
+          onclick="return confirm('Smazat doklad? Použijte u duplikátu. E-mail s přílohou zůstane v archivu.')">Smazat</button>{% endif %}
       </div>
       {% endif %}
     </form>
@@ -105,6 +107,8 @@
         {% elif d.stav == 'zamitnuto' %}
           <button class="tl" name="akce" value="obnovit">Vrátit ke kontrole</button>
         {% endif %}
+        {% if d.stav != 'zapsano' and not d.flexi_id %}<button class="tl tl-nebezpecne" name="akce" value="smazat" style="margin-left:auto"
+          onclick="return confirm('Smazat doklad? E-mail s přílohou zůstane v archivu.')">Smazat</button>{% endif %}
       </form>
       {% endif %}
     </div>

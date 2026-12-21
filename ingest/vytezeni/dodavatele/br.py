@@ -34,7 +34,11 @@ RE_DPH = re.compile(rf"^DPH (?P<sazba>[\d,]+) % (?P<zaklad>{CISLO}) (?P<dph>{CIS
 RE_CELKEM = re.compile(rf"^Cena celkem (?P<mena>CZK|EUR) (?P<celkem>{CISLO})$")
 RE_UCET_CZK = re.compile(r"pro platbu v CZK (\d+/\d{4})")
 RE_IBAN_CZK = re.compile(r"pro platbu v CZK \S+\s+IBAN:\s*(CZ\d{22})")
-RE_PRESKOCIT = re.compile(r"^(K pozici |Zeme puvodu |CZK$|EUR$|_{10,})")
+RE_PRESKOCIT = re.compile(r"^(K pozici |Zeme puvodu |CZK$|EUR$|_{10,}|\d{6}$)")
+# patička stránky (adresa B+R, banka) a hlavička další stránky (odběratel, "Strana", číslo faktury, N / M)
+RE_PATICKA = re.compile(r"^B\+R automatizace, spol\. s r\.o\.,")
+RE_KONEC_HLAVICKY = re.compile(r"\b\d+ / \d+$")          # "… 17.12.2026 / 9001275480 2 / 2"
+RE_PSC = re.compile(r"^\d{3} \d{2} \S")
 
 
 @dataclass
@@ -76,6 +80,7 @@ def parsuj(text: str) -> Vysledek:
     akt: Pozice | None = None
     popis: list[str] = []
     v_polozkach = False
+    prestavka = ""          # "" | "paticka" | "psc" – přeskakujeme zlom stránky uprostřed popisu
 
     def uzavri():
         nonlocal akt, popis
@@ -105,6 +110,23 @@ def parsuj(text: str) -> Vysledek:
             v_polozkach = True
             continue
         if v_polozkach:
+            # --- zlom stránky: patička + hlavička další strany nepatří do popisu ---
+            if RE_PATICKA.match(r):
+                prestavka = "paticka"
+                continue
+            if prestavka:
+                strukturni = (RE_POZICE.match(r) or RE_CENA.match(r) or RE_ZAKLAD.match(r)
+                              or r.startswith(("Poz.B&R", "P_o_s_")))
+                if not strukturni:
+                    if prestavka == "paticka" and v.cislo_faktury and v.cislo_faktury in r \
+                            and RE_KONEC_HLAVICKY.search(r):
+                        prestavka = "psc"            # ještě řádek "253 01 Hostivice"
+                    elif prestavka == "psc" and RE_PSC.match(r):
+                        prestavka = ""
+                    continue
+                prestavka = ""
+            if r.startswith("Poz.B&R") or r.startswith("P_o_s_"):
+                continue
             if m := RE_POZICE.match(r):
                 uzavri()
                 akt = Pozice(pozice=m["poz"], material=m["mat"],

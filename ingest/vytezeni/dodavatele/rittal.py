@@ -42,6 +42,7 @@ RE_REFERENCE = re.compile(
 RE_SOUHRN = {
     "soucet_netto": re.compile(rf"^Součet pozic netto ({CISLO})$"),
     "soucet_recyklace": re.compile(rf"^Součet pozic Rec\.př\. ({CISLO})$"),
+    "doprava": re.compile(rf"^Dopravné celkem ({CISLO})$"),
     "konecna_castka": re.compile(rf"^Konečná částka CZK ({CISLO})$"),
 }
 RE_DPH = re.compile(rf"^DPH z (?P<zaklad>{CISLO}) (?P<sazba>[\d,]+) % (?P<dph>{CISLO})$")
@@ -75,6 +76,7 @@ class Vysledek:
     rozpis_dph: list = field(default_factory=list)
     soucet_netto: Decimal | None = None
     soucet_recyklace: Decimal | None = None
+    doprava: Decimal = Decimal("0")        # "Dopravné celkem" – v součtu pozic netto, ne v položkách
     konecna_castka: Decimal | None = None
     kontroly: list = field(default_factory=list)
 
@@ -164,8 +166,11 @@ def zkontroluj(v: Vysledek):
         if p.netto - p.sleva != p.celkem:
             k.append(f"✗ pozice {p.pozice}: {p.netto} − {p.sleva} ≠ {p.celkem}")
     if v.soucet_netto is not None and v.soucet_recyklace is not None:
-        ok("součet položek po slevě", soucet, v.soucet_netto - v.soucet_recyklace)
+        # Součet pozic netto = položky po slevě + dopravné + recyklační příspěvky
+        ok("položky po slevě + dopravné", soucet + v.doprava, v.soucet_netto - v.soucet_recyklace)
         ok("recyklační příspěvky", recykl, v.soucet_recyklace)
+    if v.soucet_netto is not None and v.rozpis_dph:
+        ok("součet pozic netto = základ DPH", v.soucet_netto, sum(x["zaklad"] for x in v.rozpis_dph))
     if v.konecna_castka is not None:
         ok("rozpis DPH = konečná částka", dph_celkem, v.konecna_castka)
     if not v.polozky:

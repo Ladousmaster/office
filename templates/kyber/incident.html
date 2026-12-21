@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}{% if i %}{{ i.nazev }}{% else %}Nová událost{% endif %}{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek=i.nazev|default:"Nová událost / incident" %}
+
+{% if i %}
+<div class="mrizka mrizka-2" style="margin-bottom:16px">
+  <div class="karta">
+    <h2>Významnost dopadu (§ 14 vyhl.)</h2>
+    <ul class="kontroly">
+      <li class="{% if i.ujma_prekrocena %}chyba{% else %}ok{% endif %}">Únosná míra újmy {% if i.ujma_prekrocena %}PŘEKROČENA{% else %}nepřekročena{% endif %}</li>
+      {% for n, h in i.hodnoty_oblasti %}<li class="{% if h >= 4 %}chyba{% elif h >= 3 %}varovani{% else %}ok{% endif %}">{{ n }}: {{ h }}</li>{% endfor %}
+    </ul>
+    <p><strong>{% if i.vyznamny %}<span class="cervene">VÝZNAMNÝ – hlásit Národnímu CERT přes Portál NÚKIB</span>{% else %}Nevýznamný – nehlásí se (eviduje se){% endif %}</strong>
+      {% if i.zaver != "auto" %}<br><small>Závěr stanoven ručně (výpočet: {{ i.vypocet_vyznamny|yesno:"významný,nevýznamný" }}).</small>{% endif %}</p>
+    <p class="napoveda">Pravidlo podle materiálu NÚKIB: překročena únosná újma <em>a zároveň</em> některá oblast = 4 nebo alespoň tři oblasti ≥ 3.</p>
+  </div>
+  <div class="karta">
+    <h2>Lhůty hlášení</h2>
+    {% if i.lhuty %}
+    <table class="tabulka">{% for krok, do, hotovo in i.lhuty %}<tr>
+      <td>{{ krok }}</td>
+      <td class="c">{% if do %}{{ do|date:"j. n. Y H:i" }}{% else %}po vyřešení + 30 dní{% endif %}</td>
+      <td>{% if hotovo %}<span class="stav stav-d-zapsano">odesláno {{ hotovo|date:"j. n. H:i" }}</span>{% elif do and do < now %}<span class="stav stav-d-chyba">po lhůtě</span>{% else %}<span class="stav stav-d-kontrola">čeká</span>{% endif %}</td>
+    </tr>{% endfor %}</table>
+    <p class="napoveda">Lhůty běží od vyhodnocení události jako incidentu. Hlášení: <a href="https://portal.nukib.gov.cz/" target="_blank" rel="noopener">portal.nukib.gov.cz</a>; když Portál nejde, e-mailem nebo datovou schránkou (§ 16 odst. 4 ZKB).</p>
+    {% else %}<p class="napoveda">Hlášení se netýká (událost nebyla vyhodnocena jako významný incident).</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<form method="post" class="karta">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="kontroly">{% for e in form.non_field_errors %}<li class="chyba">{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <h2>Událost</h2>
+  <div class="formular">
+    {% for n in "nazev stav zjisteno vyhodnoceno vyreseno resitel cislo_nukib popis"|split %}{% with f=form|get_item:n %}{% include "_pole.html" with f=f tr=form.sirky|get_item:n|default:"s6" %}{% endwith %}{% endfor %}
+  </div>
+  <h2>Posouzení významnosti</h2>
+  {% if ujma %}<div class="napoveda" style="margin-bottom:10px"><strong>Vaše únosná míra újmy:</strong> {{ ujma|linebreaksbr }}</div>
+  {% else %}<p class="cervene">Únosná míra újmy není stanovena – <a href="{% url 'kyber:nastaveni' %}">doplňte v Nastavení</a>.</p>{% endif %}
+  <div class="formular">
+    {% for n in "ujma_prekrocena umysl_vyloucen o_provoz o_uzivatele o_zdroje o_aktiva o_data o_pricina zaver"|split %}{% with f=form|get_item:n %}{% include "_pole.html" with f=f tr=form.sirky|get_item:n|default:"s6" %}{% endwith %}{% endfor %}
+  </div>
+  <details class="napoveda" style="margin-bottom:14px"><summary>Vodítko pro stupně 1–4 (NÚKIB)</summary>
+    <ul>
+      <li><b>Provoz:</b> 1 bez vlivu · 2 omezení &lt; 1 h · 3 omezení 1–4 h · 4 výpadek &gt; 4 h</li>
+      <li><b>Uživatelé:</b> 1 jen test · 2 do 15 % / interní · 3 do 25 % · 4 nad 50 % nebo zranitelné osoby</li>
+      <li><b>Zdroje k obnově:</b> 1 ihned · 2 malé zpoždění · 3 nákladné zdroje · 4 obnova v únosné době nemožná</li>
+      <li><b>Aktiva:</b> 1 stanice/méně významný systém · 2 důležitý server, firewall · 3 doménový admin · 4 síťová infrastruktura, virtualizace</li>
+      <li><b>Data:</b> 1 veřejná · 2 neveřejná · 3 osobní údaje, obchodní tajemství · 4 zvláštní kategorie</li>
+      <li><b>Příčina:</b> 1 technická závada/nechtěná chyba · 2 oportunistický útok · 3 cílený útok · 4 sofistikovaný útok (APT)</li>
+    </ul></details>
+  <h2>Hlášení a závěr</h2>
+  <div class="formular">
+    {% for n in "prvotni_hlaseni oznameni zaverecna_zprava pricina"|split %}{% with f=form|get_item:n %}{% include "_pole.html" with f=f tr=form.sirky|get_item:n|default:"s6" %}{% endwith %}{% endfor %}
+  </div>
+  <div class="akce">
+    {% if nav_zapis %}<button class="tl tl-hlavni" type="submit">Uložit</button>{% endif %}
+    <a class="tl" href="{% url 'kyber:incidenty' %}">Zpět</a>
+    {% if i and nav_zapis %}<button class="tl tl-nebezpecne" type="submit" name="smazat" value="1" formnovalidate onclick="return confirm('Smazat záznam?')" style="margin-left:auto">Smazat</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

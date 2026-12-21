@@ -116,6 +116,16 @@ def doklad(request, pk):
             messages.info(request, "Doklad zamítnut (nebude se zapisovat do ABRY).")
             return _pokracovat(d)
 
+        elif akce == "smazat" and d.stav != d.Stav.ZAPSANO and not d.flexi_id:
+            ico, cislo, popis = d.dodavatel_ico, d.cislo_dokladu, str(d.cislo_dokladu or d.pk)
+            d.delete()
+            if ico and cislo:      # zbylý doklad už není duplikát → přepočítat jeho kontroly
+                for jiny in PrijatyDoklad.objects.filter(firma=request.firma, dodavatel_ico=ico, cislo_dokladu=cislo,
+                                                         stav=PrijatyDoklad.Stav.KE_KONTROLE):
+                    sluzby.prepocitej_kontroly(jiny)
+            messages.success(request, f"Doklad {popis} smazán. E-mail zůstal v archivu přijatých e-mailů.")
+            return redirect("ingest:seznam")
+
         elif akce == "obnovit" and d.stav == d.Stav.ZAMITNUTO:
             d.stav = d.Stav.KE_KONTROLE
             d.save(update_fields=["stav", "zmeneno"])

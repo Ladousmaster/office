@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "ingest",
     "faktury",
     "zakazky",
+    "kyber",
 ]
 
 MIDDLEWARE = [

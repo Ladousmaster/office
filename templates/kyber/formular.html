@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}{{ nadpis }}{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek=nadpis %}
+<form method="post" class="karta" enctype="multipart/form-data">
+  {% csrf_token %}
+  {% if poznamka %}<p class="napoveda" style="margin-top:0">{{ poznamka }}</p>{% endif %}
+  {% if form.non_field_errors %}<ul class="kontroly">{% for e in form.non_field_errors %}<li class="chyba">{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <div class="formular">
+    {% for f in form %}{% include "_pole.html" with f=f tr=form.sirky|get_item:f.name|default:"s6" %}{% endfor %}
+  </div>
+  <div class="akce">
+    {% if nav_zapis %}<button class="tl tl-hlavni" type="submit">Uložit</button>{% endif %}
+    <a class="tl" href="{{ zpet }}">Zpět</a>
+    {% if smazat and nav_zapis %}<button class="tl tl-nebezpecne" type="submit" name="smazat" value="1" formnovalidate
+      onclick="return confirm('Opravdu smazat?')" style="margin-left:auto">Smazat</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

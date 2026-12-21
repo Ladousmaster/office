@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Verze přehledu{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek="Verze přehledu opatření" %}
+<p class="napoveda" style="margin-top:0">§ 3 odst. 2: přehled se aktualizuje alespoň jednou ročně včetně vyhodnocení účinnosti a uchovává se alespoň 4 roky.
+  Uzavřením se uloží neměnný snímek aktuálního stavu. § 4 písm. d): vedení se se stavem prokazatelně seznamuje – vyplňte datum.</p>
+{% if nav_zapis %}
+<form method="post" class="karta" style="margin-bottom:16px">
+  {% csrf_token %}
+  <div class="formular">
+    {% include "_pole.html" with f=form.ucinnost tr="s8" %}
+    {% include "_pole.html" with f=form.seznameno_vedeni tr="s4" %}
+  </div>
+  <div class="akce"><button class="tl tl-hlavni" type="submit">Uzavřít verzi přehledu</button>
+    <a class="tl" href="{% url 'kyber:tisk' %}" target="_blank">Náhled tisku</a></div>
+</form>
+{% endif %}
+<div class="tabulka-obal"><table class="tabulka">
+  <thead><tr><th>Uzavřeno</th><th>Kdo</th><th>Vedení seznámeno</th><th>Vyhodnocení účinnosti</th><th></th></tr></thead>
+  <tbody>{% for v in verze %}<tr>
+    <td>{{ v.vytvoreno|date:"j. n. Y H:i" }}</td><td>{{ v.vytvoril.get_full_name|default:v.vytvoril.username }}</td>
+    <td>{{ v.seznameno_vedeni|date:"j. n. Y"|default:"—" }}</td><td>{{ v.ucinnost|truncatechars:120|default:"—" }}</td>
+    <td><a class="tl tl-male" href="{% url 'kyber:verze_tisk' v.pk %}" target="_blank">Zobrazit / tisk</a></td></tr>
+  {% empty %}<tr><td colspan="5" class="prazdne">Zatím žádná uzavřená verze.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

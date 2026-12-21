@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block head_title %}{{ nadpis }}{% endblock %}
+{% block content %}
+{% include "kyber/_zalozky.html" with titulek=nadpis %}
+{% if popis %}<p class="napoveda" style="margin-top:0">{{ popis }}</p>{% endif %}
+<div class="filtry">
+  {% for n, url, vybrano in filtry %}<a href="{{ url }}" class="{% if vybrano %}vybrano{% endif %}">{{ n }}</a>{% endfor %}
+  <span style="margin-left:auto;display:flex;gap:8px">
+  {% if nav_zapis %}
+    {% for n, url in akce %}<form method="post" action="{{ url }}">{% csrf_token %}<button class="tl">{{ n }}</button></form>{% endfor %}
+    {% if nova_url %}<a class="tl tl-hlavni" href="{{ nova_url }}">+ Přidat</a>{% endif %}
+  {% endif %}
+  </span>
+</div>
+<div class="tabulka-obal"><table class="tabulka klikaci">
+  <thead><tr>{% for h in hlavicka %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for url, bunky in radky %}<tr onclick="location.href='{{ url }}'">{% for b in bunky %}<td>{% if forloop.first %}<a href="{{ url }}">{{ b }}</a>{% else %}{{ b }}{% endif %}</td>{% endfor %}</tr>
+  {% empty %}<tr><td colspan="{{ hlavicka|length }}" class="prazdne">Zatím nic.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

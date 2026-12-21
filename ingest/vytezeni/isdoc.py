@@ -113,7 +113,8 @@ def parsuj(xml: bytes) -> Vysledek:
     for o in root.findall("i:OrderReferences/i:OrderReference", NS):
         v.objednavky.append((_t(o, "i:SalesOrderID"), _t(o, "i:ExternalOrderID")))
 
-    for ln in root.findall("i:InvoiceLines/i:InvoiceLine", NS):
+    radky = root.findall("i:InvoiceLines/i:InvoiceLine", NS) or list(root.iter(f"{{{NS['i']}}}InvoiceLine"))
+    for ln in radky:
         q = ln.find("i:InvoicedQuantity", NS)
         dl = ln.find("i:DeliveryNoteReference", NS)
         v.polozky.append(Polozka(
@@ -196,3 +197,5 @@ def zkontroluj(v: Vysledek):
             ok("IBAN odpovídá číslu účtu", ucet_z_cz_ibanu(v.iban), v.cislo_uctu)
     if not v.datum_splatnosti and v.celkem_k_uhrade:
         k.append("✗ chybí datum splatnosti, přitom je co platit")
+    if not v.polozky:
+        k.append("✗ ISDOC neobsahuje žádné položky (InvoiceLine) – zkontrolujte proti PDF.")

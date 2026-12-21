@@ -279,3 +279,31 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand); ve
 .stav-z-zrusena { background: #ECEDF2; color: var(--muted); text-decoration: line-through; }
 .prirazeni { display: flex; gap: 8px; margin-top: 12px; }
 .prirazeni select { flex: 1; }
+
+/* ---------- -K5 kyberbezpečnost ---------- */
+.oranzove { color: var(--orange-text); }
+.progres { height: 6px; background: #ECEDF2; border-radius: 3px; overflow: hidden; margin: 4px 0 6px; }
+.progres span { display: block; height: 100%; background: var(--ok); }
+.stav-o-zavedeno { background: var(--ok-bg); color: var(--ok); }
+.stav-o-plan { background: #E6E9F8; color: var(--brand); }
+.stav-o-nezavedeno { background: #FFF6E5; color: #8A5300; }
+.stav-o-neposouzeno { background: #ECEDF2; color: var(--muted); }
+.stav-k-otevreny { background: #E6E9F8; color: var(--brand); }
+.stav-k-kontrola { background: #FFF6E5; color: #8A5300; }
+.stav-k-splneno { background: var(--ok-bg); color: var(--ok); }
+.stav-k-zruseno { background: #ECEDF2; color: var(--muted); text-decoration: line-through; }
+.riziko { display: inline-block; min-width: 30px; text-align: center; font-weight: 700; border-radius: 6px; padding: 2px 6px; }
+.riziko-nizke { background: var(--ok-bg); color: var(--ok); }
+.riziko-stredni { background: #FFF6E5; color: #8A5300; }
+.riziko-vysoke { background: #FDE3CF; color: #A3410A; }
+.riziko-kriticke { background: var(--err); color: #fff; }
+.tabulka.klikaci tbody tr { cursor: pointer; }
+.tabulka.opatreni code { font-size: 12px; }
+.hromadne { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; position: sticky; bottom: 8px; }
+.hromadne select, .hromadne input { width: auto; }
+.formular ul { list-style: none; padding: 0; margin: 0; columns: 3 200px; }
+.formular ul label { font-weight: 500; }
+.mrizka > .karta + .karta { margin-top: 0; }
+input[type=datetime-local] { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--input-bg);
+  border: 1px solid var(--input-border); border-radius: 8px; padding: 9px 11px; }
+@media (max-width: 700px) { .formular > .pole { grid-column: span 12; } .zalozky { overflow-x: auto; white-space: nowrap; } }

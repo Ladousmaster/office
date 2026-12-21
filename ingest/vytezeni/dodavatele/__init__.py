@@ -4,7 +4,7 @@ Nový dodavatel: modul s parsuj(text) + funkce normalizuj(v) -> doklad, a zázna
 """
 from decimal import Decimal
 
-from . import abra, br, office, rittal
+from . import abra, br, office, rittal, sonepar
 
 
 def _rittal(text, **kw):
@@ -18,7 +18,8 @@ def _rittal(text, **kw):
         "reference": v.reference,
         "polozky": [{"artikl": p.artikl, "popis": p.popis, "mnozstvi": p.mnozstvi, "mj": p.mj,
                      "cena_mj": p.cena_mj_po_sleve, "zaklad": (p.celkem or 0) + p.recyklace}
-                    for p in v.polozky],
+                    for p in v.polozky] + ([{"artikl": "", "popis": "Dopravné", "mnozstvi": Decimal(1), "mj": "",
+                                             "cena_mj": v.doprava, "zaklad": v.doprava}] if v.doprava else []),
     }, v.kontroly
 
 
@@ -38,10 +39,27 @@ def _br(text, **kw):
     }, v.kontroly
 
 
+def _sonepar(text, **kw):
+    v = sonepar.parsuj(text)
+    return {
+        "dodavatel": {"nazev": "Sonepar Česká republika spol. s r.o.", "ico": "47450436", "dic": "CZ47450436"},
+        "cislo_dokladu": v.cislo, "variabilni_symbol": v.cislo,
+        "datum_vystaveni": v.datum_vystaveni, "duzp": v.duzp, "datum_splatnosti": v.datum_splatnosti,
+        "mena": "CZK", "platce_dph": True,
+        "rozpis": v.rozpis, "k_uhrade": v.celkem,
+        "cislo_uctu": v.cislo_uctu, "iban": v.iban,
+        "reference": ", ".join(v.objednavky),
+        "polozky": [{"artikl": p.artikl, "popis": " ".join([p.nazev] + p.popis), "mnozstvi": p.mnozstvi,
+                     "mj": p.mj, "cena_mj": p.cena_mj, "zaklad": p.celkem + p.recyklace, "sazba": p.sazba}
+                    for p in v.polozky],
+    }, v.kontroly
+
+
 # parser pro konkrétního dodavatele (podle IČO v textu): (název, funkce, potřebuje text s rozložením)
 PARSERY = {
     "26687356": ("rittal", _rittal, False),
     "25328719": ("br", _br, False),
+    "47450436": ("sonepar", _sonepar, False),
 }
 
 # parser podle šablony (podle značky v textu) – pro všechny dodavatele, kteří fakturují z daného systému

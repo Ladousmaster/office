@@ -1,0 +1,13 @@
+<div class="zahlavi"><div><div class="nad">-K5 · kyberbezpečnost{% if nad %} · {{ nad }}{% endif %}</div><h1>{{ titulek }}</h1></div>
+  {% if akce_vpravo %}<div class="akce">{{ akce_vpravo }}</div>{% endif %}</div>
+<div class="zalozky">
+  <a href="{% url 'kyber:prehled' %}" class="{% if zalozka == 'prehled' %}vybrano{% endif %}">Přehled</a>
+  <a href="{% url 'kyber:opatreni' %}" class="{% if zalozka == 'opatreni' %}vybrano{% endif %}">Opatření</a>
+  <a href="{% url 'kyber:ukoly' %}" class="{% if zalozka == 'ukoly' %}vybrano{% endif %}">Úkoly</a>
+  <a href="{% url 'kyber:rizika' %}" class="{% if zalozka == 'rizika' %}vybrano{% endif %}">Rizika</a>
+  <a href="{% url 'kyber:incidenty' %}" class="{% if zalozka == 'incidenty' %}vybrano{% endif %}">Incidenty</a>
+  <a href="{% url 'kyber:skoleni' %}" class="{% if zalozka == 'skoleni' %}vybrano{% endif %}">Školení</a>
+  <a href="{% url 'kyber:dodavatele' %}" class="{% if zalozka == 'dodavatele' %}vybrano{% endif %}">Dodavatelé</a>
+  <a href="{% url 'kyber:osoby' %}" class="{% if zalozka == 'osoby' %}vybrano{% endif %}">Osoby</a>
+  <a href="{% url 'kyber:registrace' %}" class="{% if zalozka == 'registrace' %}vybrano{% endif %}">Registrace a dokumenty</a>
+</div>

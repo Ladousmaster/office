@@ -1,0 +1,35 @@
+{% load static %}<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><title>Přehled bezpečnostních opatření – {{ reg.nazev|default:nav_firma.nazev }}</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  body { font: 10pt/1.35 "Segoe UI", Arial, sans-serif; color: #111; margin: 0; padding: 16px; }
+  h1 { font-size: 16pt; margin: 0 0 4px; } .pod { color: #555; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #999; padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #eee; font-size: 9pt; } tr.oblast td { background: #f4f4f4; font-weight: 700; }
+  .kod { white-space: nowrap; font-family: monospace; } .zavedeno { color: #1f7a3d; } .nezavedeno { color: #8a5300; }
+  .neposouzeno { color: #b42318; } .podpisy { display: flex; gap: 60px; margin-top: 28px; } .podpisy div { border-top: 1px solid #333; padding-top: 4px; width: 240px; }
+  .tisk { position: fixed; top: 10px; right: 10px; } @media print { .tisk { display: none; } body { padding: 0; } }
+</style></head>
+<body>
+<button class="tisk" onclick="window.print()">Tisk / Uložit PDF</button>
+<h1>Přehled bezpečnostních opatření</h1>
+<div class="pod">{{ reg.nazev|default:nav_firma.nazev }}{% if reg %}, IČO {{ reg.ico }} · registrace {{ reg.cj_rozhodnuti }} · režim nižších povinností{% endif %}<br>
+  § 3 odst. 2 vyhlášky č. 410/2025 Sb. · {% if verze %}uzavřená verze ze dne {{ verze.vytvoreno|date:"j. n. Y" }}{% else %}stav k {{ dnes|date:"j. n. Y" }} (neuzavřeno){% endif %} · katalog {{ katalog_verze }}</div>
+<table>
+  <thead><tr><th>Ustanovení</th><th>Opatření</th><th>Stav</th><th>Popis zavedení / odůvodnění</th><th>Prio.</th><th>Termín</th><th>Odpovědná osoba</th></tr></thead>
+  <tbody>
+  {% regroup radky by oblast as skupiny %}
+  {% for s in skupiny %}
+    <tr class="oblast"><td colspan="7">§ {{ s.grouper }} – {% for k, n in oblasti.items %}{% if k == s.grouper %}{{ n }}{% endif %}{% endfor %}</td></tr>
+    {% for r in s.list %}<tr>
+      <td class="kod">{{ r.kod }}{% if r.povinne %}*{% endif %}</td><td>{{ r.text }}</td>
+      <td class="{{ r.stav }}">{{ r.stav_text }}</td><td>{{ r.popis|linebreaksbr }}</td>
+      <td>{% if r.stav != "zavedeno" %}{{ r.priorita }}{% endif %}</td>
+      <td>{% if r.stav != "zavedeno" %}{{ r.termin|default:"" }}{% endif %}</td><td>{{ r.odpovedna }}</td></tr>{% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+<p style="font-size:9pt;color:#555">* povinné minimum podle § 3 odst. 1 písm. b). Texty opatření jsou zkrácené; závazné je znění vyhlášky.</p>
+{% if verze.ucinnost %}<h3>Vyhodnocení účinnosti</h3><p>{{ verze.ucinnost|linebreaksbr }}</p>{% endif %}
+<div class="podpisy"><div>Zpracoval / osoba pověřená KB</div><div>Seznámeno – vrcholné vedení{% if verze.seznameno_vedeni %} ({{ verze.seznameno_vedeni|date:"j. n. Y" }}){% endif %}</div></div>
+</body></html>
