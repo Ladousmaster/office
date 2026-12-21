@@ -5,6 +5,7 @@ Vypíše, jak je v ABŘE zaúčtovaná přijatá faktura – vzor pro automatick
   office-manage flexi_vzor PF0123/2026       # detail jedné faktury včetně položek (jen neprázdná pole)
 """
 import json
+from urllib.parse import quote
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -48,7 +49,7 @@ class Command(BaseCommand):
                 if not r:
                     self.stdout.write("Žádná přijatá faktura v cizí měně.")
                 return
-            r = c.evidence(f"faktura-prijata/(kod = {c.hodnota(kod)})", detail="full", relations="polozkyFaktury")
+            r = c.evidence("faktura-prijata/(" + quote(f"kod = {c.hodnota(kod)}", safe="") + ")", detail="full", relations="polozkyFaktury")
             if not r:
                 raise CommandError(f"Faktura {kod} nenalezena.")
             z = r[0]
