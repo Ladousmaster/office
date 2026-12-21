@@ -1,5 +1,7 @@
 """
-Zápis schválené přijaté faktury do ABRA Flexi (evidence faktura-prijata, bez položek – jen rekapitulace DPH).
+Zápis schválené přijaté faktury do ABRA Flexi (evidence faktura-prijata).
+Položky se zapisují, když součet vytěžených položek po sazbách sedí na rekapitulaci DPH dokladu;
+jinak (nebo s FLEXI_ZAPIS_POLOZKY=False) jen rekapitulace – ABRA si vytvoří jednu položku pro zaúčtování.
 Číslo dokladu přidělí Flexi podle číselné řady typu dokladu. PDF se přiloží jako příloha.
 
 Zatím NEzapisuje automaticky (vrátí ZapisChyba a nechá na ručním zápisu):
@@ -9,6 +11,7 @@ Zálohovou fakturu zapisuje do typu s druhem zalohFaktura (např. ZÁLOHA).
 import logging
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -63,6 +66,58 @@ def _zaloz_dodavatele(c: FlexiClient, d) -> str:
         raise ZapisChyba(f"Dodavatele {d.dodavatel_ico} se nepodařilo založit v adresáři ABRY: {e}")
 
 
+TYP_SAZBY = {21: "typSzbDph.dphZakl", 12: "typSzbDph.dphSniz", 0: "typSzbDph.dphOsv"}
+SETINA = Decimal("0.01")
+
+
+def _dec(x):
+    try:
+        return Decimal(str(x)) if x not in (None, "") else None
+    except Exception:
+        return None
+
+
+def polozky_pro_flexi(d) -> tuple[list[dict] | None, str]:
+    """Položky ve formátu Flexi, nebo (None, důvod) – pak se zapíše jen rekapitulace."""
+    pol = d.polozky or []
+    if not pol:
+        return None, "doklad nemá vytěžené položky"
+    zaklady = {21: d.zaklad_zakl or 0, 12: d.zaklad_sniz or 0, 0: d.zaklad_osv or 0}
+    sazby_dokladu = [s for s, z in zaklady.items() if z]
+    soucty = {21: Decimal(0), 12: Decimal(0), 0: Decimal(0)}
+    out = []
+    for p in pol:
+        zaklad = _dec(p.get("zaklad"))
+        if zaklad is None:
+            return None, "položka bez částky"
+        sazba = _dec(p.get("sazba"))
+        if sazba is None:
+            if len(sazby_dokladu) != 1:
+                return None, "položka bez sazby DPH a doklad má víc sazeb"
+            sazba = sazby_dokladu[0]
+        sazba = int(sazba)
+        if sazba not in TYP_SAZBY:
+            return None, f"neznámá sazba {sazba} %"
+        soucty[sazba] += zaklad
+        mn, cena = _dec(p.get("mnozstvi")), _dec(p.get("cena_mj"))
+        nazev = " ".join(x for x in (p.get("artikl") or "", p.get("popis") or "") if x).strip() or "Položka"
+        if mn and cena is not None and (mn * cena).quantize(SETINA) == zaklad.quantize(SETINA):
+            mnoz, cena_mj = mn, cena
+        else:                       # sleva, zaokrouhlení… – raději 1 × celková částka, ať sedí základ
+            mnoz, cena_mj = Decimal(1), zaklad
+            if mn and mn != 1:
+                nazev = f"{nazev} ({mn.normalize()} {p.get('mj') or ''})".rstrip()
+        r = {"nazev": nazev[:255], "mnozMj": str(mnoz), "cenaMj": str(cena_mj),
+             "typCenyDphK": "typCeny.bezDph", "typSzbDphK": TYP_SAZBY[sazba], "typPolozkyK": "typPolozky.obecny"}
+        if d.zakazka:
+            r["zakazka"] = f"code:{d.zakazka}"
+        out.append(r)
+    for s, z in zaklady.items():
+        if abs(soucty[s] - Decimal(z)) > SETINA:
+            return None, f"položky v sazbě {s} % dávají {soucty[s]}, rekapitulace {z}"
+    return out, ""
+
+
 def sestav(d, firma_ref: str) -> dict:
     z = {
         "typDokl": f"code:{d.typ_dokladu.kod}",
@@ -93,6 +148,13 @@ def sestav(d, firma_ref: str) -> dict:
         z["buc"], z["smerKod"] = ucet, f"code:{banka}"
     elif d.iban:
         z["iban"] = d.iban
+    if getattr(settings, "FLEXI_ZAPIS_POLOZKY", True):
+        polozky, _duvod = polozky_pro_flexi(d)
+        if polozky:
+            z["bezPolozek"] = False
+            for k in ("sumZklZakl", "sumDphZakl", "sumZklSniz", "sumDphSniz", "sumOsv"):
+                z.pop(k)
+            z["polozkyFaktury"] = polozky
     return z
 
 
@@ -125,11 +187,15 @@ def zapis_prijatou(d, uzivatel=None, dry_run=False) -> str:
         novy_id = c.zapis(EVIDENCE, zaznam, dry_run=dry_run)
         if dry_run:
             return "(dry-run v pořádku)"
-        kod = ""
-        nacteno = c.evidence(f"{EVIDENCE}/{novy_id}", detail="custom:id,kod")
+        kod, poznamka = "", ""
+        nacteno = c.evidence(f"{EVIDENCE}/{novy_id}", detail="custom:id,kod,sumCelkem")
         if nacteno:
             kod = nacteno[0].get("kod", "")
-        _uloz(d, novy_id, kod, uzivatel, "")
+            celkem = _dec(nacteno[0].get("sumCelkem"))
+            if "polozkyFaktury" in zaznam and celkem is not None and abs(celkem - d.k_uhrade) > Decimal("0.005"):
+                poznamka = (f"ABRA z položek spočítala celkem {celkem}, faktura {d.k_uhrade} "
+                            f"(rozdíl {celkem - d.k_uhrade}) – zkontrolujte zaokrouhlení DPH v ABŘE.")
+        _uloz(d, novy_id, kod, uzivatel, poznamka)
         if d.priloha_id:
             try:
                 with d.priloha.soubor.open("rb") as f:

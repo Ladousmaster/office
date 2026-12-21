@@ -269,8 +269,8 @@ def _flexi_pripraveno(d):
 
 
 def _pokracovat(d):
-    dalsi = _dalsi_ke_kontrole(d)
-    return redirect("ingest:doklad", dalsi.pk) if dalsi else redirect("ingest:seznam")
+    """Po akci zůstat na dokladu se zprávou – na další se jde tlačítkem „Další ke kontrole“."""
+    return redirect("ingest:doklad", d.pk)
 
 
 def _schvalit(request, d):

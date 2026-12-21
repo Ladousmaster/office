@@ -159,6 +159,8 @@ FLEXI_PASSWORD = env("FLEXI_PASSWORD", default="")
 _verify = env.str("FLEXI_VERIFY_SSL", default="True")
 FLEXI_VERIFY_SSL = {"true": True, "false": False}.get(_verify.lower(), _verify)  # True/False nebo cesta k PEM
 FLEXI_TIMEOUT = 30
+# přijaté faktury zapisovat s položkami (když sedí na rekapitulaci); False = jen rekapitulace DPH
+FLEXI_ZAPIS_POLOZKY = env.bool("FLEXI_ZAPIS_POLOZKY", default=True)
 # Připíchnutý certifikát Flexi (SHA-256 otisk) – jen dokud server nemá certifikát od CA. Prázdné = běžné ověření.
 FLEXI_CERT_SHA256 = env("FLEXI_CERT_SHA256", default="")
 

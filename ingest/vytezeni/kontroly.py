@@ -1,4 +1,5 @@
 """Kontroly vytěženého dokladu. Výsledek: [{"uroven": "ok"|"varovani"|"chyba", "text": "..."}]."""
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -39,13 +40,19 @@ def zkontroluj(d: dict, ico_firmy: str = "", duplicita: str = "", dnes: date | N
                         ("k_uhrade", "částka k úhradě")):
         if d.get(klic) in (None, ""):
             chyba(f"Chybí {nazev}.")
-    if not dod.get("ico"):
+    ico = (dod.get("ico") or "").replace(" ", "")
+    dic = (dod.get("dic") or "").replace(" ", "")
+    zahranicni = bool(re.match(r"^[A-Z]{2}", ico) or (dic[:2].isalpha() and dic[:2] != "CZ"))
+    if zahranicni:
+        vat = dic if dic[:2].isalpha() else ico
+        ok(f"Zahraniční dodavatel – DIČ {vat} (IČO se nekontroluje).")
+    elif not ico:
         chyba("Chybí IČO dodavatele.")
-    elif not ico_platne(dod["ico"]):
-        chyba(f"IČO dodavatele {dod['ico']} nemá platný kontrolní součet.")
+    elif not ico_platne(ico):
+        chyba(f"IČO dodavatele {ico} nemá platný kontrolní součet.")
 
     # --- odběratel = my
-    odb = (d.get("odberatel") or {}).get("ico", "")
+    odb = re.sub(r"\D", "", (d.get("odberatel") or {}).get("ico", "") or "")
     if ico_firmy and odb:
         if odb.lstrip("0") == ico_firmy.lstrip("0"):
             ok("Odběratel na faktuře je tato firma.")
@@ -75,6 +82,8 @@ def zkontroluj(d: dict, ico_firmy: str = "", duplicita: str = "", dnes: date | N
                 spoctena = (z * s / 100).quantize(Decimal("0.01"))
                 if abs(spoctena - h) > TOLERANCE:
                     chyba(f"DPH {s} %: ze základu {z} vychází {spoctena}, na dokladu {h}.")
+    elif d.get("prenesena") and k_uhrade:
+        var(f"Přenesená daňová povinnost – DPH si samovyměříte, základ {k_uhrade} {d.get('mena', 'CZK')}.")
     elif d.get("platce_dph", True) and k_uhrade:
         var("Chybí rozpis DPH – doplňte základy a daň.")
 
@@ -100,7 +109,7 @@ def zkontroluj(d: dict, ico_firmy: str = "", duplicita: str = "", dnes: date | N
             ok("Bankovní účet je platný.")
     elif ucet:
         (ok if ucet_platny(ucet) else chyba)(f"Číslo účtu {ucet} " + ("je platné." if ucet_platny(ucet) else "nemá platný kontrolní součet."))
-    elif k_uhrade and d.get("forma_uhrady", "prevod") == "prevod":
+    elif k_uhrade and d.get("forma_uhrady", "prevod") == "prevod" and not zahranicni:
         var("Chybí bankovní účet dodavatele.")
 
     typ = d.get("typ") or ""

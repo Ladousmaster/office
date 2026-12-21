@@ -7,6 +7,18 @@ from decimal import Decimal
 from . import abra, br, mrp, office, rittal, sonepar
 
 
+def _s_recyklaci(polozky):
+    """Recyklační poplatek jako samostatná položka hned za zbožím (ať v ABŘE sedí množství × cena)."""
+    out = []
+    for p in polozky:
+        rec = p.pop("_recyklace", 0) or 0
+        out.append(p)
+        if rec:
+            out.append({"artikl": "", "popis": f"Recyklační poplatek {p['artikl']}".strip(), "mnozstvi": Decimal(1),
+                        "mj": "", "cena_mj": rec, "zaklad": rec, **({"sazba": p["sazba"]} if "sazba" in p else {})})
+    return out
+
+
 def _rittal(text, **kw):
     v = rittal.parsuj(text)
     return {
@@ -16,9 +28,9 @@ def _rittal(text, **kw):
         "mena": "CZK", "platce_dph": True,
         "rozpis": v.rozpis_dph, "k_uhrade": v.konecna_castka,
         "reference": v.reference,
-        "polozky": [{"artikl": p.artikl, "popis": p.popis, "mnozstvi": p.mnozstvi, "mj": p.mj,
-                     "cena_mj": p.cena_mj_po_sleve, "zaklad": (p.celkem or 0) + p.recyklace}
-                    for p in v.polozky] + ([{"artikl": "", "popis": "Dopravné", "mnozstvi": Decimal(1), "mj": "",
+        "polozky": _s_recyklaci([{"artikl": p.artikl, "popis": p.popis, "mnozstvi": p.mnozstvi, "mj": p.mj,
+                                  "cena_mj": p.cena_mj_po_sleve, "zaklad": p.celkem or 0, "_recyklace": p.recyklace}
+                                 for p in v.polozky]) + ([{"artikl": "", "popis": "Dopravné", "mnozstvi": Decimal(1), "mj": "",
                                              "cena_mj": v.doprava, "zaklad": v.doprava}] if v.doprava else []),
     }, v.kontroly
 
@@ -49,9 +61,9 @@ def _sonepar(text, **kw):
         "rozpis": v.rozpis, "k_uhrade": v.celkem,
         "cislo_uctu": v.cislo_uctu, "iban": v.iban,
         "reference": ", ".join(v.objednavky),
-        "polozky": [{"artikl": p.artikl, "popis": " ".join([p.nazev] + p.popis), "mnozstvi": p.mnozstvi,
-                     "mj": p.mj, "cena_mj": p.cena_mj, "zaklad": p.celkem + p.recyklace, "sazba": p.sazba}
-                    for p in v.polozky],
+        "polozky": _s_recyklaci([{"artikl": p.artikl, "popis": " ".join([p.nazev] + p.popis),
+                                  "mnozstvi": p.mnozstvi, "mj": p.mj, "cena_mj": p.cena_mj, "zaklad": p.celkem,
+                                  "sazba": p.sazba, "_recyklace": p.recyklace} for p in v.polozky]),
     }, v.kontroly
 
 
