@@ -4,7 +4,7 @@ Nový dodavatel: modul s parsuj(text) + funkce normalizuj(v) -> doklad, a zázna
 """
 from decimal import Decimal
 
-from . import abra, br, office, rittal, sonepar
+from . import abra, br, mrp, office, rittal, sonepar
 
 
 def _rittal(text, **kw):
@@ -73,6 +73,7 @@ class _Nase:
 SABLONY = [
     (abra.ZNACKA, "ABRA", abra.parsuj, True),
     (_Nase, "office", office.parsuj, True),
+    (mrp.ZNACKA, "MRP", mrp.parsuj, False),
 ]
 
 
