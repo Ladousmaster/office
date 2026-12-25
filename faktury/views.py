@@ -407,3 +407,66 @@ def nastaveni(request):
     except Exception:
         pass
     return render(request, "faktury/nastaveni.html", {"form": form, "rform": rform, "ukazka": ukazka})
+
+
+# --- přehled vydaných faktur z ABRY (jen čtení) --------------------------------------
+STAVY_ABRA = [("neuhrazene", "Neuhrazené"), ("po_splatnosti", "Po splatnosti"), ("uhrazena", "Uhrazené"),
+              ("storno", "Storno")]
+
+
+@modul_vyzadovan(M)
+def abra(request):
+    from datetime import date
+    from flexi import vydane
+    from flexi.client import FlexiError
+    if not request.firma.flexi_kod:
+        messages.error(request, "Firma nemá nastavený kód ABRA Flexi.")
+        return redirect("faktury:seznam")
+    dnes = timezone.localdate()
+    obdobi = request.GET.get("obdobi", "12m")
+    if obdobi.isdigit() and 2000 < int(obdobi) <= dnes.year:
+        od, do = date(int(obdobi), 1, 1), date(int(obdobi), 12, 31)
+    else:
+        obdobi = "12m"
+        # posledních 12 měsíců včetně aktuálního: např. 25. 12. 2026 → od 1. 1. 2026
+        m = dnes.month - 11
+        od = date(dnes.year, m, 1) if m >= 1 else date(dnes.year - 1, m + 12, 1)
+        do = dnes
+    chyba, faktury = "", []
+    try:
+        faktury = vydane.nacti(request.firma, od, do, obnovit=bool(request.GET.get("obnovit")))
+    except FlexiError as e:
+        chyba = str(e)
+    souhrn = vydane.souhrny(faktury)
+
+    stav = request.GET.get("stav", "")
+    q = request.GET.get("q", "").strip().lower()
+    vyber = faktury
+    if stav == "neuhrazene":
+        vyber = [f for f in vyber if f["stav"] in ("neuhrazena", "po_splatnosti", "castecne")]
+    elif stav in dict(STAVY_ABRA):
+        vyber = [f for f in vyber if f["stav"] == stav]
+    if q:
+        vyber = [f for f in vyber if q in f"{f['cislo']} {f['odberatel']} {f['zakazka']} {f['vs']} "
+                                         f"{f['popis']} {f['objednavka']} {f['ico']}".lower()]
+    return render(request, "faktury/abra.html", {
+        "faktury": vyber, "souhrn": souhrn, "vyber_souhrn": vydane.souhrny(vyber) if (stav or q) else None,
+        "od": od, "do": do, "obdobi": obdobi, "roky": list(range(dnes.year, dnes.year - 5, -1)),
+        "stav": stav, "q": request.GET.get("q", ""), "stavy": STAVY_ABRA, "chyba": chyba,
+    })
+
+
+@xframe_options_sameorigin
+@modul_vyzadovan(M)
+def abra_pdf(request, flexi_id):
+    from flexi import vydane
+    from flexi.client import FlexiError
+    try:
+        obsah = vydane.pdf(request.firma, str(flexi_id))
+    except (FlexiError, ValueError) as e:
+        messages.error(request, f"PDF z ABRY se nepodařilo načíst: {e}")
+        return redirect("faktury:abra")
+    cislo = "".join(c for c in request.GET.get("cislo", str(flexi_id)).replace("/", "-") if c.isalnum() or c in "-_")
+    r = HttpResponse(obsah, content_type="application/pdf")
+    r["Content-Disposition"] = f'{"attachment" if request.GET.get("stahnout") else "inline"}; filename="Faktura_{cislo}.pdf"'
+    return r

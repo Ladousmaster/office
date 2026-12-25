@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load office %}
+{% block head_title %}Vydané faktury – ABRA{% endblock %}
+{% block content %}
+<div class="zahlavi">
+  <div><div class="nad">-K2 · <a href="{% url 'faktury:seznam' %}">vydané faktury</a> · z ABRY</div><h1>Přehled vydaných faktur</h1></div>
+  <div class="akce">
+    <a class="tl" href="?{% if obdobi != '12m' %}obdobi={{ obdobi }}&amp;{% endif %}obnovit=1" title="Načíst znovu z ABRY (jinak se drží 5 minut)">↻ Obnovit z ABRY</a>
+    <a class="tl" href="{% url 'faktury:seznam' %}">Faktury v office</a>
+  </div>
+</div>
+
+{% if chyba %}<ul class="zpravy"><li class="error">ABRA nevrátila data: {{ chyba }}</li></ul>{% endif %}
+
+<div class="mrizka mrizka-4">
+  <div class="ukazatel">
+    <div class="popis">Vyfakturováno {% if obdobi == '12m' %}za 12 měsíců{% else %}v roce {{ obdobi }}{% endif %} (bez DPH)</div>
+    <div class="hodnota">{{ souhrn.bez_dph|kc:"Kč" }}</div>
+    <div class="pod">{{ souhrn.pocet }} faktur · s DPH {{ souhrn.celkem|kc:"Kč" }}</div>
+  </div>
+  <a class="ukazatel" href="?obdobi={{ obdobi }}&amp;stav=neuhrazene">
+    <div class="popis">Neuhrazeno</div>
+    <div class="hodnota">{{ souhrn.neuhrazeno|kc:"Kč" }}</div>
+    <div class="pod">{{ souhrn.pocet_neuhrazenych }} faktur</div>
+  </a>
+  <a class="ukazatel {% if souhrn.pocet_po_splatnosti %}varovani{% endif %}" href="?obdobi={{ obdobi }}&amp;stav=po_splatnosti">
+    <div class="popis">Po splatnosti</div>
+    <div class="hodnota">{{ souhrn.po_splatnosti|kc:"Kč" }}</div>
+    <div class="pod">{{ souhrn.pocet_po_splatnosti }} faktur</div>
+  </a>
+  <div class="ukazatel">
+    <div class="popis">Období</div>
+    <div class="hodnota" style="font-size:20px">{{ od|date:"j. n. Y" }} – {{ do|date:"j. n. Y" }}</div>
+    <div class="pod">podle data vystavení</div>
+  </div>
+</div>
+
+<div class="filtry" style="margin-top:18px">
+  <a href="?obdobi={{ obdobi }}" class="{% if not stav %}vybrano{% endif %}">Vše</a>
+  {% for k, n in stavy %}<a href="?obdobi={{ obdobi }}&amp;stav={{ k }}" class="{% if stav == k %}vybrano{% endif %}">{{ n }}</a>{% endfor %}
+  <form method="get">
+    {% if stav %}<input type="hidden" name="stav" value="{{ stav }}">{% endif %}
+    <select name="obdobi" onchange="this.form.submit()" style="width:auto">
+      <option value="12m" {% if obdobi == '12m' %}selected{% endif %}>Posledních 12 měsíců</option>
+      {% for r in roky %}<option value="{{ r }}" {% if obdobi == r|stringformat:"d" %}selected{% endif %}>Rok {{ r }}</option>{% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ q }}" placeholder="Číslo, odběratel, zakázka, VS…" style="width:240px">
+  </form>
+</div>
+
+<div class="tabulka-obal">
+  <table class="tabulka">
+    <thead><tr><th>Číslo</th><th>Odběratel</th><th>Zakázka</th><th>Vystaveno</th><th>Splatnost</th>
+      <th class="c">Bez DPH</th><th class="c">Celkem</th><th class="c">Zbývá</th><th>Stav</th><th></th></tr></thead>
+    <tbody>
+    {% for f in faktury %}
+      <tr>
+        <td><strong>{{ f.cislo }}</strong>{% if f.popis %}<div class="napoveda">{{ f.popis|truncatechars:60 }}</div>{% endif %}</td>
+        <td>{{ f.odberatel }}</td>
+        <td>{{ f.zakazka }}</td>
+        <td>{{ f.vystaveno|date:"j. n. Y" }}</td>
+        <td {% if f.stav == 'po_splatnosti' %}class="cervene" title="{{ f.dni_po_splatnosti }} dní po splatnosti"{% endif %}>{{ f.splatnost|date:"j. n. Y" }}</td>
+        <td class="c">{{ f.bez_dph|kc }}</td>
+        <td class="c"><strong>{% if f.mena != 'CZK' %}{{ f.celkem_men|kc:f.mena }}{% else %}{{ f.celkem|kc }}{% endif %}</strong></td>
+        <td class="c">{% if f.stav == 'uhrazena' or f.stav == 'storno' %}—{% else %}{{ f.zbyva|kc }}{% if f.mena != 'CZK' %} {{ f.mena }}{% endif %}{% endif %}</td>
+        <td>{% if f.stav == 'uhrazena' %}<span class="stav stav-uhrazena" {% if f.uhrazeno %}title="{{ f.uhrazeno|date:'j. n. Y' }}"{% endif %}>Uhrazená</span>
+            {% elif f.stav == 'po_splatnosti' %}<span class="stav stav-po_splatnosti">{{ f.dni_po_splatnosti }} dní po spl.</span>
+            {% elif f.stav == 'castecne' %}<span class="stav stav-castecne">Částečně</span>
+            {% elif f.stav == 'storno' %}<span class="stav stav-storno">Storno</span>
+            {% else %}<span class="stav stav-neuhrazena">Neuhrazená</span>{% endif %}</td>
+        <td><a href="{% url 'faktury:abra_pdf' f.id %}?cislo={{ f.cislo|urlencode }}" target="_blank" title="PDF z ABRY">PDF</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="10" class="prazdne">{% if chyba %}Data se nepodařilo načíst.{% else %}Žádné vydané faktury v tomto období.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+    {% if vyber_souhrn and faktury %}<tfoot><tr><td colspan="5">Součet výběru (bez storen)</td><td class="c">{{ vyber_souhrn.bez_dph|kc }}</td><td class="c">{{ vyber_souhrn.celkem|kc }}</td><td class="c">{{ vyber_souhrn.neuhrazeno|kc }}</td><td colspan="2"></td></tr></tfoot>{% endif %}
+  </table>
+</div>
+
+{% if souhrn.pocet %}
+<div class="mrizka mrizka-2" style="margin-top:18px">
+  <div class="karta">
+    <h2>Po měsících</h2>
+    <table class="tabulka">
+      <thead><tr><th>Měsíc</th><th class="c">Faktur</th><th class="c">Bez DPH</th><th class="c">S DPH</th></tr></thead>
+      <tbody>{% for m in souhrn.mesice %}<tr><td>{{ m.mesic|date:"F Y" }}</td><td class="c">{{ m.pocet }}</td><td class="c">{{ m.bez_dph|kc }}</td><td class="c">{{ m.celkem|kc }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="karta">
+    <h2>Odběratelé</h2>
+    <table class="tabulka">
+      <thead><tr><th>Odběratel</th><th class="c">Faktur</th><th class="c">Bez DPH</th><th class="c">Neuhrazeno</th></tr></thead>
+      <tbody>{% for o in souhrn.odberatele|slice:":15" %}<tr><td><a href="?obdobi={{ obdobi }}&amp;q={{ o.odberatel|urlencode }}">{{ o.odberatel }}</a></td><td class="c">{{ o.pocet }}</td><td class="c">{{ o.bez_dph|kc }}</td><td class="c {% if o.neuhrazeno %}cervene{% endif %}">{% if o.neuhrazeno %}{{ o.neuhrazeno|kc }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<p class="napoveda" style="margin-top:12px">Data jsou přímo z ABRY (evidence Faktury vydané), office je nikam neukládá. Částky „Bez DPH“ a součty jsou v Kč; u faktur v cizí měně je celkem uvedeno v měně dokladu.</p>
+{% endblock %}

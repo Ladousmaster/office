@@ -5,6 +5,7 @@
 <div class="zahlavi">
   <div><div class="nad">-K2 · vydané faktury</div><h1>Faktury</h1></div>
   <div class="akce">
+    {% if request.firma.flexi_kod %}<a class="tl" href="{% url 'faktury:abra' %}">Přehled z ABRY</a>{% endif %}
     <a class="tl" href="{% url 'faktury:odberatele' %}">Odběratelé</a>
     <a class="tl" href="{% url 'faktury:sablony' %}">Šablony</a>
     {% if nav_zapis %}<a class="tl" href="{% url 'faktury:nastaveni' %}">Nastavení</a>

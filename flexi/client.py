@@ -81,6 +81,13 @@ class FlexiClient:
             raise FlexiError(f"Flexi vrátilo {r.status_code}: {r.text[:300]}")
         return r.json()
 
+    def stahni(self, path: str, **params) -> bytes:
+        """GET binárního obsahu, např. stahni("faktura-vydana/123.pdf") → PDF tiskovým formulářem ABRY."""
+        r = self._volej("GET", path, params=params, headers={"Accept": "*/*"})
+        if not r.ok:
+            raise FlexiError(f"Flexi vrátilo {r.status_code}: {r.text[:300]}")
+        return r.content
+
     @staticmethod
     def _chyby(data: dict) -> str:
         w = data.get("winstrom", data)

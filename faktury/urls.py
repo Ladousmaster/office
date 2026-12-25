@@ -25,6 +25,8 @@ urlpatterns = [
     path("odberatele/abra/", views.odberatele_abra, name="odberatele_abra"),
     path("odberatele/novy/", views.odberatel, name="odberatel_novy"),
     path("odberatele/<int:pk>/", views.odberatel, name="odberatel"),
+    path("abra/", views.abra, name="abra"),
+    path("abra/<int:flexi_id>/pdf/", views.abra_pdf, name="abra_pdf"),
     path("ares/", views.ares_json, name="ares"),
     path("nastaveni/", views.nastaveni, name="nastaveni"),
 ]
